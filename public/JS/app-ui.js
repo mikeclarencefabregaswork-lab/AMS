@@ -1115,6 +1115,15 @@ function Xb() {
         </div>
       </header>
       <main id="app-main" tabindex="-1"></main>
+      <footer class="workspace-footer">
+        <div class="workspace-footer-inner">
+          <div class="workspace-footer-brand">
+            <strong>${$(amsCompanyName())}</strong>
+            <span>Asset Management System</span>
+          </div>
+          <span>AMS</span>
+        </div>
+      </footer>
     </div>
   </div>
   <div id="toast-region" class="toast-region" aria-label="Application notifications"></div>`),

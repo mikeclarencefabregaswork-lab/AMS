@@ -36,7 +36,7 @@
         </div>
       </header>
       <div class="login-copy">
-        <span class="login-kicker">Hospital equipment operations</span>
+        <span class="login-kicker">Demo Equipment Operations</span>
         <h2 id="login-story-title">
           Every asset accounted for. Every team in sync.
         </h2>
@@ -58,7 +58,7 @@
       </div>
       <footer>
         <span aria-hidden="true"></span>
-        <?= e(config('ams.company', 'Demo Company')) ?> · AMS v3.00
+        <?= e(config('ams.company', 'Demo Company')) ?> · AMS
       </footer>
     </section>
     <section class="login-form-side" aria-labelledby="login-title">
@@ -83,6 +83,8 @@
                 id="login-username"
                 name="username"
                 autocomplete="username"
+                placeholder="Enter your username"
+                value="<?= e($loginUsername) ?>"
                 required />
             </div>
           </label><label class="field"><span>Password</span>
@@ -92,6 +94,8 @@
                 name="password"
                 type="password"
                 autocomplete="current-password"
+                placeholder="Enter your password"
+                value="<?= e($loginPassword) ?>"
                 required /><button
                 type="button"
                 class="password-toggle"

@@ -11,13 +11,25 @@ use Throwable;
 
 final class PagesController
 {
-    public function login(): Response
+    public function login(Request $request): Response
     {
         if (ams_current_user() !== null) {
             return new RedirectResponse('app.php?page=dashboard');
         }
 
-        return response()->view('login', ['csrfToken' => ams_csrf_token()]);
+        $loginUsername = app()->isLocal() ? config('ams.login_username', '') : '';
+        $localConnection = in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
+            && in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true)
+            && !$request->headers->has('Forwarded')
+            && !$request->headers->has('X-Forwarded-For');
+
+        return response()->view('login', [
+            'csrfToken' => ams_csrf_token(),
+            'loginUsername' => $loginUsername,
+            'loginPassword' => $loginUsername !== '' && $localConnection
+                ? config('ams.login_password', '')
+                : '',
+        ]);
     }
 
     public function workspace(Request $request): Response
