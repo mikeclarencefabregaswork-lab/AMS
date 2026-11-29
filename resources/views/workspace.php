@@ -15,12 +15,12 @@
   <!-- The script-rendered shell preloads its ordered cascade without blocking the empty document. -->
   <link
     rel="preload"
-    href="CSS/foundation.css?v=20260807-department-warecode-1"
+    href="CSS/foundation.css?v=20261130-edit-forms"
     as="style"
     onload="this.onload=null;this.rel='stylesheet'" />
   <link
     rel="preload"
-    href="CSS/app-shell.css?v=20261130-company-logo"
+    href="CSS/app-shell.css?v=20261130-sidebar-motion"
     as="style"
     onload="this.onload=null;this.rel='stylesheet'" />
   <link
@@ -46,7 +46,7 @@
     onload="this.onload=null;this.rel='stylesheet'" />
   <link
     rel="stylesheet"
-    href="CSS/motion.css?v=20260807-department-warecode-1"
+    href="CSS/motion.css?v=20261130-sidebar-navigation"
     media="print"
     onload="this.media='all'" />
 </head>
@@ -61,7 +61,7 @@
   <noscript>This application requires JavaScript for its interface. Persistent data is stored in MySQL.</noscript>
   <script>
     window.__AMS_API_BASE__ = "api";
-    window.__AMS_ASSET_VERSION__ = "20261130-company-logo";
+    window.__AMS_ASSET_VERSION__ = "20261130-edit-forms";
     window.__AMS_COMPANY__ = <?= json_encode(config('ams.company', 'Demo Company'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.__AMS_CSRF_TOKEN__ = <?= json_encode(ams_csrf_token(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.__AMS_SESSION__ = <?= $userJson ?>;
@@ -77,7 +77,7 @@
   <script defer src="JS/app-core.js?v=20261130-inventory-1"></script>
   <script defer src="JS/app-icons.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/app-pagination.js?v=20260807-department-warecode-1"></script>
-  <script defer src="JS/app-ui.js?v=20261130-company-logo"></script>
+  <script defer src="JS/app-ui.js?v=20261130-edit-forms"></script>
   <script defer src="JS/app-dashboard.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/app-bootstrap.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/header-clock.js?v=20260807-department-warecode-1"></script>

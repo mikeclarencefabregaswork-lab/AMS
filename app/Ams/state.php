@@ -328,6 +328,25 @@ function ams_load_state(): array
     return $state;
 }
 
+function ams_user_record(array $row): array
+{
+    $permissions = json_decode((string) ($row['permissions_json'] ?? '[]'), true);
+    return [
+        'id' => (string) $row['id'],
+        'name' => (string) $row['name'],
+        'username' => (string) $row['username'],
+        'email' => $row['email'] ?? null,
+        'role' => $row['role_name'] ?? null,
+        'departmentId' => $row['department_id'] ?? null,
+        'active' => (bool) $row['active'],
+        'permissions' => is_array($permissions) ? $permissions : [],
+        'password' => '',
+        'initials' => $row['initials'] ?? null,
+        'createdAt' => ams_sql_datetime($row['created_at'] ?? null),
+        'updatedAt' => ams_sql_datetime($row['updated_at'] ?? null),
+    ];
+}
+
 function ams_build_state_from_legacy(PDO $db): array
 {
     $statusColumns = ams_table_columns($db, 'status_list');
@@ -525,21 +544,7 @@ function ams_build_state_from_legacy(PDO $db): array
     $users = [];
     if (ams_table_exists($db, 'ams_users')) {
         foreach (ams_fetch_all($db, 'SELECT * FROM ams_users ORDER BY name') as $row) {
-            $permissions = json_decode((string) ($row['permissions_json'] ?? '[]'), true);
-            $users[] = [
-                'id' => (string) $row['id'],
-                'name' => (string) $row['name'],
-                'username' => (string) $row['username'],
-                'email' => $row['email'] ?? null,
-                'role' => $row['role_name'] ?? null,
-                'departmentId' => $row['department_id'] ?? null,
-                'active' => (bool) $row['active'],
-                'permissions' => is_array($permissions) ? $permissions : [],
-                'password' => '',
-                'initials' => $row['initials'] ?? null,
-                'createdAt' => ams_sql_datetime($row['created_at'] ?? null),
-                'updatedAt' => ams_sql_datetime($row['updated_at'] ?? null),
-            ];
+            $users[] = ams_user_record($row);
         }
     }
 

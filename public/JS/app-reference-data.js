@@ -183,6 +183,7 @@ function px(e, t = null) {
     description: `Required fields are marked with an asterisk.`,
     content: n,
     confirmText: t ? `Save changes` : `Create record`,
+    editForm: t ? `#reference-form` : null,
     onConfirm: (n) => {
       let r = n.querySelector(`#reference-form`);
       if (!r.reportValidity()) return !1;

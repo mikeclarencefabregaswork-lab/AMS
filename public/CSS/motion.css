@@ -58,25 +58,6 @@
   box-shadow: inset 3px 0 0 var(--danger);
 }
 
-.nav-item.active,
-.nav-child.active {
-  position: relative;
-  overflow: hidden;
-}
-
-.nav-item.active::after,
-.nav-child.active::after {
-  width: 3px;
-  background: currentColor;
-  border-radius: 4px;
-  content: "";
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 0;
-  animation: activeNavigationIn var(--motion-enter) var(--ease-enter);
-}
-
 .button:hover:not(:disabled),
 .icon-button:hover:not(:disabled) {
   transform: translateY(-1px);
@@ -191,13 +172,6 @@
   }
 }
 
-@keyframes activeNavigationIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px) scaleY(0.45);
-  }
-}
-
 @keyframes pageContentIn {
   from {
     opacity: 0;
@@ -306,7 +280,6 @@
   .profile-popover .popover-link:hover,
   .profile-popover .popover-link:focus-visible,
   .nav-item:hover,
-  .nav-child:hover,
   .button:hover,
   .icon-button:hover,
   .quick-actions > :hover {

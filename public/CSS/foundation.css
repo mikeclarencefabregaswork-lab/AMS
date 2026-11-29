@@ -498,7 +498,7 @@ img {
   background: var(--action-bg);
   box-shadow: 0 7px 18px #0b355f26;
 }
-.button.primary:hover {
+.button.primary:hover:not(:disabled) {
   background: var(--action-hover);
   transform: translateY(-1px);
 }
@@ -507,7 +507,7 @@ img {
   background: var(--surface);
   border-color: var(--control-border);
 }
-.button.secondary:hover {
+.button.secondary:hover:not(:disabled) {
   color: var(--strong);
   background: var(--surface-3);
   border-color: var(--border-strong);
@@ -516,7 +516,7 @@ img {
   color: #fff;
   background: #b93642;
 }
-.button.danger:hover {
+.button.danger:hover:not(:disabled) {
   background: #9e2834;
 }
 .button:active:not(:disabled) {

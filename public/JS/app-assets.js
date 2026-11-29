@@ -451,6 +451,7 @@ function _x(e = null) {
     content: `<form id="asset-form" class="form-grid workflow-form">${t}</form>`,
     size: `large`,
     confirmText: e ? `Save asset` : `Register asset`,
+    editForm: e ? `#asset-form` : null,
     onConfirm: async (t) => {
       let n = t.querySelector(`#asset-form`);
       if (!n.reportValidity()) return !1;
@@ -692,6 +693,7 @@ function yx(e, t, n = null) {
     description: `Required fields are marked with an asterisk.`,
     content: r,
     size: `large`,
+    editForm: n ? `#equipment-form` : null,
     onConfirm: (r) => {
       let i = r.querySelector(`form`);
       if (!i.reportValidity()) return !1;

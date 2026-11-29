@@ -17,6 +17,7 @@ function editUserRights(e = null) {
       description: `Permissions apply to records belonging to the assigned department.`,
       size: `large`,
       confirmText: e ? `Save user rights` : `Create user`,
+      editForm: e ? `#user-rights-form` : null,
       content: `<form id="user-rights-form" class="form-grid two-columns">${Pb({ label: `Full name`, name: `name`, value: e?.name, required: !0 })}${Pb({ label: `Username`, name: `username`, value: e?.username, required: !0 })}${Pb({ label: `Password`, name: `password`, type: `password`, required: !e, help: e ? `Leave blank to keep the current password.` : `Use at least 8 characters.` })}${Pb({ label: `Email address`, name: `email`, value: e?.email, type: `email`, required: !0 })}${Pb({ label: `Department`, name: `departmentId`, value: e?.departmentId, options: sx(`departments`), required: !0 })}${Pb({ label: `Role`, name: `role`, value: e?.role || `Viewer`, options: t, required: !0 })}${Pb(
         {
           label: `Account status`,
@@ -80,24 +81,17 @@ function editUserRights(e = null) {
       },
     }),
     i = r.querySelector(`#user-rights-form`);
-  (r
-    .querySelector(`[data-rights-all]`)
-    .addEventListener(`click`, () =>
-      i.querySelectorAll(`[name=permissions]`).forEach((e) => (e.checked = !0)),
-    ),
-    r
-      .querySelector(`[data-rights-clear]`)
-      .addEventListener(`click`, () =>
-        i
-          .querySelectorAll(`[name=permissions]`)
-          .forEach((e) => (e.checked = !1)),
-      ),
-    i.elements.role.addEventListener(`change`, () => {
-      i.elements.role.value === `System Administrator` &&
-        i
-          .querySelectorAll(`[name=permissions]`)
-          .forEach((e) => (e.checked = !0));
-    }));
+  const setPermissionsChecked = (checked) => {
+    i.querySelectorAll(`[name=permissions]`).forEach((field) => {
+      field.checked = checked;
+    });
+    i.dispatchEvent(new Event(`change`));
+  };
+  r.querySelector(`[data-rights-all]`).addEventListener(`click`, () => setPermissionsChecked(true));
+  r.querySelector(`[data-rights-clear]`).addEventListener(`click`, () => setPermissionsChecked(false));
+  i.elements.role.addEventListener(`change`, () => {
+    if (i.elements.role.value === `System Administrator`) setPermissionsChecked(true);
+  });
 }
 function renderUserRights() {
   let e = document.querySelector(`#app-main`),
@@ -195,24 +189,80 @@ function renderUserRights() {
     };
   r();
 }
+async function saveProfile(form, setSaving) {
+  const submit = form.querySelector(`button[type="submit"]`);
+  if (submit.disabled || !form.reportValidity()) return;
+
+  const { name, email } = Fb(form);
+  const label = submit.innerHTML;
+  setSaving(true);
+  submit.textContent = `Saving…`;
+
+  try {
+    await S.waitForSave().catch(() => null);
+    const response = await fetch(
+      `${window.__AMS_API_BASE__ || `api`}/profile.php`,
+      {
+        method: `PUT`,
+        credentials: `same-origin`,
+        headers: {
+          "Content-Type": `application/json`,
+          "X-CSRF-Token": window.__AMS_CSRF_TOKEN__ || ``,
+        },
+        body: JSON.stringify({ name, email }),
+      },
+    );
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      location.replace(`index.php?reason=session`);
+      return;
+    }
+    if (!response.ok || !result.ok) {
+      throw Error(result.error || `The profile could not be saved. Please try again.`);
+    }
+
+    const database = S.snapshot();
+    const index = database.users.findIndex((user) => user.id === result.profile.id);
+    if (index === -1) database.users.push(result.profile);
+    else database.users[index] = result.profile;
+    if (result.audit) database.audits = [result.audit, ...database.audits].slice(0, 500);
+    window.__AMS_SESSION__ = result.user;
+    S.replaceState(database);
+
+    const trigger = document.querySelector(`.profile-trigger`);
+    trigger.querySelector(`.avatar`).textContent = result.profile.initials;
+    trigger.querySelector(`strong`).textContent = result.profile.name;
+    const route = Kb().name;
+    if (route === `profile`) {
+      renderProfile();
+      document.querySelector(`#profile-form [name="name"]`)?.focus({ preventScroll: true });
+    } else if (route === `user-rights`) {
+      renderUserRights();
+    }
+    kb(`Profile updated.`);
+  } catch (error) {
+    kb(error.message || `The profile could not be saved. Please try again.`, `error`);
+  } finally {
+    if (submit.isConnected) {
+      submit.innerHTML = label;
+      Db(submit);
+      setSaving(false);
+    }
+  }
+}
+
 function renderProfile() {
   let e = currentSignedInUser(),
     t = hasPermission(`database.manage`);
-  ((document.querySelector(`#app-main`).innerHTML =
-    `${ax(`My profile`, `Update your profile and manage workspace backups.`)}<section class="profile-grid"><aside class="panel profile-card" aria-label="Signed-in account summary"><span class="avatar profile-avatar-xl">${$(e.initials)}</span><p class="eyebrow">SIGNED-IN ACCOUNT</p><h2>${$(e.name)}</h2><p>${$(e.email)}</p><span class="role-chip">${$(e.role)}</span><dl class="profile-facts"><div><dt>${Ob(`building-2`)} Department</dt><dd>${$(S.resolve(`departments`, e.departmentId) || `Unassigned`)}</dd></div><div><dt>${Ob(`hard-drive`)} Data location</dt><dd>Local MySQL database</dd></div></dl></aside><article class="panel profile-form-panel"><div class="panel-header"><div><p class="eyebrow">ACCOUNT DETAILS</p><h2>Profile information</h2><p>These details identify your actions throughout the audit history.</p></div><span class="panel-icon">${Ob(`user-round`)}</span></div><form id="profile-form" class="form-grid two-columns profile-form">${Pb({ label: `Display name`, name: `name`, value: e.name, required: !0 })}${Pb({ label: `Email`, name: `email`, type: `email`, value: e.email, required: !0 })}${Pb({ label: `Role`, name: `role`, value: e.role, required: !0 })}<div class="form-actions full"><button class="button primary" type="submit">${Ob(`save`)} Save profile</button></div></form></article>${t ? `<article class="panel data-transfer-zone specialized-workflow-card"><span class="specialized-workflow-icon">${Ob(`hard-drive`)}</span><div class="specialized-workflow-copy"><p class="eyebrow">DATABASE TRANSFER</p><h2>Export or restore a workspace backup</h2><p id="backup-transfer-help">Download a backup of your records or restore a previous backup.</p><div class="workflow-notice compact" role="note">${Ob(`circle-alert`)}<div><strong>Documents remain server-managed</strong><p>Backup JSON contains record metadata; uploaded document bytes remain in MySQL document storage.</p></div></div></div><div class="data-transfer-actions"><button class="button secondary" type="button" data-backup-download aria-describedby="backup-transfer-help">${Ob(`download`)} Download backup</button><button class="button primary" type="button" data-backup-restore aria-describedby="backup-transfer-help">${Ob(`upload`)} Restore backup</button><input id="backup-file-input" type="file" accept="application/json,.json" data-backup-file hidden></div></article>` : ``}<article class="panel danger-zone specialized-workflow-card"><span class="specialized-workflow-icon danger">${Ob(`triangle-alert`)}</span><div class="specialized-workflow-copy"><p class="eyebrow">SQL BASELINE</p><h2>Reset workspace</h2><p id="reset-workspace-help">Restore the first server-loaded SQL state and clear uploaded document files. Your theme preference is preserved.</p></div><button class="button danger" type="button" data-reset aria-describedby="reset-workspace-help">${Ob(`rotate-ccw`)} Restore SQL baseline</button></article></section>`),
-    document.querySelector(`#profile-form`).addEventListener(`submit`, (t) => {
-      if ((t.preventDefault(), !t.currentTarget.reportValidity())) return;
-      let n = Fb(t.currentTarget);
-      ((n.initials = n.name
-        .split(/\s+/)
-        .map((e) => e[0])
-        .join(``)
-        .slice(0, 2)
-        .toUpperCase()),
-        S.update(`users`, e.id, n, { module: `Profile`, label: `Profile` }),
-        kb(`Profile updated.`).then(() => location.reload()));
-    }),
-    document
+  document.querySelector(`#app-main`).innerHTML =
+    `${ax(`My profile`, `Update your profile and manage workspace backups.`)}<section class="profile-grid"><aside class="panel profile-card" aria-label="Signed-in account summary"><span class="avatar profile-avatar-xl">${$(e.initials)}</span><p class="eyebrow">SIGNED-IN ACCOUNT</p><h2>${$(e.name)}</h2><p>${$(e.email)}</p><span class="role-chip">${$(e.role)}</span><dl class="profile-facts"><div><dt>${Ob(`building-2`)} Department</dt><dd>${$(S.resolve(`departments`, e.departmentId) || `Unassigned`)}</dd></div><div><dt>${Ob(`hard-drive`)} Data location</dt><dd>Local MySQL database</dd></div></dl></aside><article class="panel profile-form-panel"><div class="panel-header"><div><p class="eyebrow">ACCOUNT DETAILS</p><h2>Profile information</h2><p>These details identify your actions throughout the audit history.</p></div><span class="panel-icon">${Ob(`user-round`)}</span></div><form id="profile-form" class="form-grid two-columns profile-form">${Pb({ label: `Display name`, name: `name`, value: e.name, required: !0 })}${Pb({ label: `Email`, name: `email`, type: `email`, value: e.email, required: !0 })}<label class="field system-generated-field"><span>Username</span><input name="username" type="text" autocomplete="username" value="${$(e.username)}" readonly /></label><div class="form-actions full"><button class="button primary" type="submit" disabled>${Ob(`save`)} Save profile</button></div></form></article>${t ? `<article class="panel data-transfer-zone specialized-workflow-card"><span class="specialized-workflow-icon">${Ob(`hard-drive`)}</span><div class="specialized-workflow-copy"><p class="eyebrow">DATABASE TRANSFER</p><h2>Export or restore a workspace backup</h2><p id="backup-transfer-help">Download a backup of your records or restore a previous backup.</p><div class="workflow-notice compact" role="note">${Ob(`circle-alert`)}<div><strong>Documents remain server-managed</strong><p>Backup JSON contains record metadata; uploaded document bytes remain in MySQL document storage.</p></div></div></div><div class="data-transfer-actions"><button class="button secondary" type="button" data-backup-download aria-describedby="backup-transfer-help">${Ob(`download`)} Download backup</button><button class="button primary" type="button" data-backup-restore aria-describedby="backup-transfer-help">${Ob(`upload`)} Restore backup</button><input id="backup-file-input" type="file" accept="application/json,.json" data-backup-file hidden></div></article>` : ``}<article class="panel danger-zone specialized-workflow-card"><span class="specialized-workflow-icon danger">${Ob(`triangle-alert`)}</span><div class="specialized-workflow-copy"><p class="eyebrow">SQL BASELINE</p><h2>Reset workspace</h2><p id="reset-workspace-help">Restore the first server-loaded SQL state and clear uploaded document files. Your theme preference is preserved.</p></div><button class="button danger" type="button" data-reset aria-describedby="reset-workspace-help">${Ob(`rotate-ccw`)} Restore SQL baseline</button></article></section>`;
+  const form = document.querySelector(`#profile-form`);
+  const setSaving = trackEditForm(form, form.querySelector(`button[type="submit"]`));
+  form.addEventListener(`submit`, (event) => {
+    event.preventDefault();
+    saveProfile(form, setSaving);
+  });
+  (document
       .querySelector(`[data-backup-download]`)
       ?.addEventListener(`click`, () => {
         let e = {

@@ -91,4 +91,61 @@ class MysqlWorkflowsTest extends TestCase
         $this->postJson('/api/auth.php', ['action' => 'logout'], $headers)->assertOk();
         $this->getJson('/api/state.php')->assertUnauthorized();
     }
+
+    public function test_profile_updates_the_signed_in_user_and_directory(): void
+    {
+        if (getenv('AMS_TEST_MYSQL') !== '1') {
+            $this->markTestSkipped('Configure the disposable ams_test database.');
+        }
+        $this->assertSame('ams_test', DB::connection()->getDatabaseName());
+        $this->assertSame(0, Artisan::call('migrate:fresh', ['--force' => true]), Artisan::output());
+
+        $hash = Hash::make('integration-password');
+        DB::table('ams_users')->insert([
+            [
+                'id' => 'user-admin', 'name' => 'System Administrator', 'username' => 'admin',
+                'email' => 'admin@demo-company.example', 'role_name' => 'System Administrator',
+                'password_hash' => $hash, 'permissions_json' => '[]',
+            ],
+            [
+                'id' => 'user-viewer', 'name' => 'Nina Santos', 'username' => 'nina',
+                'email' => 'nina@demo-company.example', 'role_name' => 'Viewer',
+                'password_hash' => $hash, 'permissions_json' => '["dashboard","assets.view"]',
+            ],
+        ]);
+
+        $this->putJson('/api/profile.php', [])->assertUnauthorized();
+        $token = $this->getJson('/api/auth.php')->json('csrfToken');
+        $token = $this->postJson('/api/auth.php', ['username' => 'nina', 'password' => 'integration-password'], [
+            'X-CSRF-Token' => $token,
+        ])->assertOk()->json('csrfToken');
+        $headers = ['X-CSRF-Token' => $token];
+        $before = $this->getJson('/api/state.php')->assertOk()->json('state');
+        $attempt = $before;
+        $attempt['users'][0]['name'] = 'Nina Reyes';
+        $this->putJson('/api/state.php', ['state' => $attempt], $headers)->assertForbidden();
+        $this->putJson('/api/profile.php', ['name' => 'Nina Reyes'])->assertStatus(419);
+        $this->putJson('/api/profile.php', ['name' => 'Nina Reyes', 'email' => 'admin@demo-company.example'], $headers)
+            ->assertUnprocessable();
+        $this->assertDatabaseHas('ams_users', ['id' => 'user-viewer', 'name' => 'Nina Santos']);
+
+        $profile = ['name' => 'Nina Reyes', 'email' => 'nina.reyes@demo-company.example'];
+        $this->putJson('/api/profile.php', $profile + [
+            'id' => 'user-admin', 'role' => 'System Administrator', 'permissions' => ['database.manage'],
+        ], $headers)->assertOk()->assertJsonPath('profile.name', 'Nina Reyes')
+            ->assertJsonPath('profile.initials', 'NR')->assertJsonPath('profile.role', 'Viewer');
+        $this->putJson('/api/profile.php', $profile, $headers)->assertOk()->assertJsonPath('audit', null);
+
+        $this->assertDatabaseHas('ams_users', [
+            'id' => 'user-viewer', 'name' => 'Nina Reyes', 'email' => $profile['email'],
+            'role_name' => 'Viewer', 'password_hash' => $hash,
+        ]);
+        $this->assertDatabaseHas('ams_users', ['id' => 'user-admin', 'name' => 'System Administrator']);
+        $this->assertSame(1, DB::table('audit_logs')->where('module_name', 'Profile')->count());
+        $this->getJson('/api/auth.php')->assertOk()->assertJsonPath('user.name', 'Nina Reyes');
+        $state = $this->getJson('/api/state.php')->assertOk()->json('state');
+        $users = array_column($state['users'], null, 'id');
+        $this->assertSame($profile['email'], $users['user-viewer']['email']);
+        $this->assertSame(['dashboard', 'assets.view'], $users['user-viewer']['permissions']);
+    }
 }

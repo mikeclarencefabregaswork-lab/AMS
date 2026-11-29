@@ -535,6 +535,37 @@ var Ab = null;
 function jb() {
   Ab?.();
 }
+
+function trackEditForm(form, saveButton) {
+  const readOnlyNames = new Set(
+    [...form.elements].filter((field) => field.readOnly).map((field) => field.name),
+  );
+  const snapshot = () =>
+    JSON.stringify(
+      [...new FormData(form)]
+        .filter(([name]) => !readOnlyNames.has(name))
+        .map(([name, value]) => {
+          const type = form.elements.namedItem(name)?.type;
+          if (type === `number` && value !== ``) return [name, Number(value)];
+          return [name, typeof value === `string` && type !== `password` ? value.trim() : value];
+        }),
+    );
+  const initialValues = snapshot();
+  let saving = false;
+  const refresh = () => {
+    saveButton.disabled = saving || snapshot() === initialValues;
+  };
+
+  form.addEventListener(`input`, refresh);
+  form.addEventListener(`change`, refresh);
+  refresh();
+
+  return (isSaving) => {
+    saving = isSaving;
+    refresh();
+  };
+}
+
 function Mb({
   title: e,
   description: t = ``,
@@ -545,6 +576,7 @@ function Mb({
   onConfirm: o,
   size: s = `medium`,
   onClose: c = null,
+  editForm = null,
 }) {
   jb();
   let m = document.activeElement,
@@ -593,23 +625,31 @@ function Mb({
             (e.preventDefault(), n.focus());
       }
     };
+  const confirm = l.querySelector(`[data-modal-confirm]`);
+  const form = editForm ? l.querySelector(editForm) : null;
+  const setSaving = form && confirm
+    ? trackEditForm(form, confirm)
+    : (saving) => { confirm.disabled = saving; };
+  form?.addEventListener(`submit`, (event) => {
+    event.preventDefault();
+    confirm?.click();
+  });
   return (
     l
       .querySelectorAll(`[data-modal-close]`)
       .forEach((e) => e.addEventListener(`click`, f)),
-    l
-      .querySelector(`[data-modal-confirm]`)
-      ?.addEventListener(`click`, async (e) => {
-        let t = e.currentTarget;
-        try {
-          ((t.disabled = !0), (await o(l)) !== !1 && f());
-        } catch (e) {
-          e?.amsSaveReported ||
-            kb(e.message || `Something went wrong.`, `error`);
-        } finally {
-          t.disabled = !1;
-        }
-      }),
+    confirm?.addEventListener(`click`, async () => {
+      if (g || confirm.disabled) return;
+      try {
+        setSaving(true);
+        if ((await o(l)) !== false) f();
+      } catch (e) {
+        e?.amsSaveReported ||
+          kb(e.message || `Something went wrong.`, `error`);
+      } finally {
+        if (!g) setSaving(false);
+      }
+    }),
     document.addEventListener(`keydown`, p),
     (Ab = f),
     Db(l),
@@ -736,60 +776,81 @@ var Rb = `amsColorTheme`,
     trapFocus: () => {},
   },
   openPopoverTrigger = null,
-  Hb = [
-    { route: `dashboard`, label: `Dashboard`, icon: `layout-dashboard` },
+  navigationSections = [
     {
-      key: `database`,
-      label: `Database Setup`,
-      icon: `database`,
-      children: [
-        [`asset-status`, `Asset Status`],
-        [`category`, `Category`],
-        [`pms-provider`, `PMS Provider`],
-        [`risk-code`, `Risk Code`],
-        [`manufacturer`, `Manufacturer`],
-        [`supplier`, `Supplier`],
-        [`department`, `Department`],
-        [`user-rights`, `User and Rights`],
+      label: `Workspace`,
+      items: [
+        { route: `dashboard`, label: `Dashboard`, icon: `layout-dashboard` },
+        { route: `asset-list`, label: `Asset List`, icon: `folder-kanban`, keywords: `inventory master file registry` },
+        { route: `asset-lookup`, label: `Asset Lookup`, icon: `scan-barcode`, keywords: `barcode scanner find equipment` },
+        {
+          key: `agreements`,
+          label: `Agreements`,
+          icon: `file-text`,
+          keywords: `master file contracts`,
+          children: [
+            [`rental-list`, `Rental List`],
+            [`tie-up-list`, `Tie-up List`],
+          ],
+        },
       ],
     },
     {
-      key: `master`,
-      label: `Master File`,
-      icon: `folder-kanban`,
-      children: [
-        [`asset-list`, `Asset List`],
-        [`rental-list`, `Rental List`],
-        [`tie-up-list`, `Tie-up List`],
-        [`ecri`, `ECRI`],
+      label: `Oversight`,
+      items: [
+        {
+          key: `reports`,
+          label: `Reports`,
+          icon: `chart-no-axes-combined`,
+          children: [
+            [`information`, `Asset Information`],
+            [`other-reports`, `Other Reports`],
+          ],
+        },
+        {
+          key: `audit`,
+          label: `Audit History`,
+          icon: `history`,
+          keywords: `audit log`,
+          children: [
+            [`general-history`, `General History`],
+            [`audit-asset-history`, `Asset History`],
+            [`rental-history`, `Rental History`],
+            [`tie-up-history`, `Tie-up History`],
+          ],
+        },
       ],
     },
     {
-      key: `audit`,
-      label: `Audit Log`,
-      icon: `history`,
-      children: [
-        [`general-history`, `General History`],
-        [`audit-asset-history`, `Asset History`],
-        [`rental-history`, `Rental History`],
-        [`tie-up-history`, `Tie-up History`],
-      ],
-    },
-    {
-      key: `reports`,
-      label: `Asset Reports`,
-      icon: `chart-no-axes-combined`,
-      children: [
-        [`information`, `Information`],
-        [`other-reports`, `Other Reports`],
+      label: `Administration`,
+      items: [
+        {
+          key: `database`,
+          label: `Reference Data`,
+          icon: `database`,
+          keywords: `database setup settings`,
+          children: [
+            [`asset-status`, `Asset Status`],
+            [`category`, `Category`],
+            [`department`, `Department`],
+            [`pms-provider`, `PMS Provider`],
+            [`risk-code`, `Risk Code`],
+            [`manufacturer`, `Manufacturer`],
+            [`supplier`, `Supplier`],
+            [`ecri`, `ECRI`],
+          ],
+        },
+        { route: `user-rights`, label: `User and Rights`, icon: `shield-check`, keywords: `permissions users access database setup` },
       ],
     },
   ],
   Ub = Object.fromEntries(
-    Hb.flatMap((e) => e.children || [[e.route, e.label]]),
+    navigationSections.flatMap(({ items }) =>
+      items.flatMap(({ children, route, label }) => children ?? [[route, label]]),
+    ),
   );
 Object.assign(Ub, {
-  "asset-lookup": `Asset Lookup`,
+  information: `Information`,
   "asset-details": `Asset Details`,
   "asset-history": `Asset History`,
   barcode: `Asset Barcode`,
@@ -825,39 +886,101 @@ function qb(e, t = !1) {
   (t ? history.replaceState(null, ``, `#${e}`) : (location.hash = e),
     t && ox());
 }
-function Jb(e) {
-  let t = Hb.find((t) => t.children?.some(([t]) => t === e))?.key;
-  if (t) return t;
-  return [
-    `asset-lookup`,
-    `asset-details`,
-    `asset-history`,
-    `barcode`,
-    `equipment-details`,
-    `equipment-history`,
-  ].includes(e)
-    ? `master`
-    : ``;
+function sidebarDestination({ name, params }) {
+  if ([`asset-details`, `asset-history`, `barcode`, `master-file`].includes(name)) {
+    return `asset-list`;
+  }
+  if (name === `equipment-details` || name === `equipment-history`) {
+    return [`tieup`, `tie-up`, `tieups`].includes(params.get(`type`))
+      ? `tie-up-list`
+      : `rental-list`;
+  }
+  return {
+    "database-setup": `asset-status`,
+    "asset-reports": `information`,
+    "audit-log": `general-history`,
+  }[name] ?? name;
 }
-function Yb(e) {
-  let t = {};
+
+function sidebarDisclosureState() {
   try {
-    t = JSON.parse(localStorage.getItem(zb)) || {};
-  } catch {}
-  let n = Jb(e);
-  return (
-    n && (t[n] = !0),
-    Hb.map((r) => {
-      if (!r.children)
-        return canAccessRoute(r.route)
-          ? `<a href="#${r.route}" class="nav-item ${e === r.route ? `active` : ``}" ${e === r.route ? `aria-current="page"` : ``}>${Ob(r.icon)}<span>${r.label}</span></a>`
-          : ``;
-      let a = r.children.filter(([e]) => canAccessRoute(e));
-      if (!a.length) return ``;
-      let i = t[r.key] || n === r.key;
-      return `<div class="nav-group ${i ? `open` : ``} ${n === r.key ? `current` : ``}" data-nav-group="${r.key}"><button type="button" class="nav-item nav-toggle" aria-controls="nav-group-${r.key}" aria-expanded="${i}">${Ob(r.icon)}<span>${r.label}</span>${Ob(`chevron-down`, `chevron`)}</button><div class="nav-children" id="nav-group-${r.key}" aria-hidden="${!i}"><div class="nav-child-list" ${i ? `` : `inert`}>${a.map(([t, n]) => `<a href="#${t}" class="nav-child ${e === t ? `active` : ``}" ${e === t ? `aria-current="page"` : ``}><span></span>${n}</a>`).join(``)}</div></div></div>`;
-    }).join(``)
-  );
+    return JSON.parse(localStorage.getItem(zb)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function sidebarLink(route, label, icon, current, context = ``) {
+  const attributes = current ? ` aria-current="${current}"` : ``;
+  const title = context
+    ? `<span>${$(label)}<small>${$(context)}</small></span>`
+    : `<span>${$(label)}</span>`;
+  return `<a href="#${route}" class="nav-item"${attributes}>${icon ? Ob(icon) : ``}${title}${current ? Ob(`circle-check`, `nav-current-marker`) : ``}</a>`;
+}
+
+function renderSidebarNavigation(route = Kb()) {
+  const nav = document.querySelector(`#main-nav`);
+  const query = document.querySelector(`#sidebar-page-search`).value.trim().toLowerCase();
+  const status = document.querySelector(`#sidebar-search-status`);
+  const destination = sidebarDestination(route);
+  const current = (page) => route.name === page ? `page` : destination === page ? `location` : ``;
+  const profile = document.querySelector(`[data-sidebar-profile]`);
+  if (route.name === `profile`) profile.setAttribute(`aria-current`, `page`);
+  else profile.removeAttribute(`aria-current`);
+
+  if (query) {
+    const terms = query.split(/\s+/);
+    const results = navigationSections.flatMap(({ label, items }) =>
+      items.flatMap((item) => {
+        const pages = item.children ?? [[item.route, item.label]];
+        const context = item.children ? item.label : label;
+        return pages
+          .filter(([page, title]) =>
+            canAccessRoute(page) &&
+            terms.every((term) => `${title} ${context} ${label} ${item.keywords ?? ``}`.toLowerCase().includes(term)),
+          )
+          .map(([page, title]) => `<li>${sidebarLink(page, title, `file`, current(page), context)}</li>`);
+      }),
+    );
+    nav.innerHTML = results.length
+      ? `<ul class="nav-list nav-search-results">${results.join(``)}</ul>`
+      : `<p class="nav-empty">No matching pages.</p>`;
+    status.textContent = results.length
+      ? `${results.length} matching ${results.length === 1 ? `page` : `pages`}`
+      : `No matching pages.`;
+    nav.scrollTop = 0;
+  } else {
+    const expanded = sidebarDisclosureState();
+    nav.innerHTML = navigationSections.map(({ label, items }) => {
+      const links = items.map((item) => {
+        if (!item.children) {
+          return canAccessRoute(item.route)
+            ? `<li>${sidebarLink(item.route, item.label, item.icon, current(item.route))}</li>`
+            : ``;
+        }
+        const children = item.children.filter(([page]) => canAccessRoute(page));
+        if (!children.length) return ``;
+        const active = children.some(([page]) => page === destination);
+        const open = active || expanded[item.key] === true;
+        const id = `nav-group-${item.key}`;
+        return `<li class="nav-group${active ? ` current` : ``}">
+          <button type="button" class="nav-item nav-toggle" data-nav-group="${item.key}" aria-controls="${id}" aria-expanded="${open}">
+            ${Ob(item.icon)}<span>${$(item.label)}</span>${Ob(`chevron-down`, `chevron`)}
+          </button>
+          <div id="${id}" class="nav-children"${open ? `` : ` inert`}>
+            <ul class="nav-list nav-child-list">
+              ${children.map(([page, title]) => `<li>${sidebarLink(page, title, null, current(page))}</li>`).join(``)}
+            </ul>
+          </div>
+        </li>`;
+      }).join(``);
+      return links
+        ? `<div class="nav-section"><p class="nav-section-label">${$(label)}</p><ul class="nav-list">${links}</ul></div>`
+        : ``;
+    }).join(``);
+    status.textContent = ``;
+  }
+  Db(nav);
 }
 function currentSignedInUser() {
   let session = E(),
@@ -967,9 +1090,17 @@ function Xb() {
   ((document.body.innerHTML = `<div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
       <div class="brand"><img class="brand-logo" src="images/demo-company-logo.png" width="42" height="42" alt="" /><div><strong>${$(amsCompanyName())}</strong><span>Asset Management System</span></div><button type="button" class="icon-button sidebar-close" data-sidebar-close aria-controls="sidebar" aria-label="Close navigation">${Ob(`x`)}</button></div>
-      <div class="demo-pill">${Ob(`building-2`)} Hospital operations</div>
-      <nav id="main-nav" aria-label="Main navigation"></nav>
-      <footer class="facility"><span class="facility-label">Company</span><strong>${$(amsCompanyName())}</strong><small>AMS v3.00</small></footer>
+      <search class="sidebar-search" aria-label="Find a workspace page">
+        <label class="sidebar-search-field" for="sidebar-page-search">
+          ${Ob(`search`)}<span class="sr-only">Search pages</span>
+          <input type="search" id="sidebar-page-search" placeholder="Search pages…" aria-controls="main-nav" autocomplete="off" />
+        </label>
+        <p id="sidebar-search-status" class="sr-only" role="status"></p>
+      </search>
+      <nav id="main-nav" aria-label="Workspace pages"></nav>
+      <footer class="sidebar-footer">
+        <a class="nav-item" href="#profile" data-sidebar-profile>${Ob(`user-round`)}<span>My Profile</span>${Ob(`chevron-right`, `nav-current-marker`)}</a>
+      </footer>
     </aside>
     <button class="sidebar-backdrop" type="button" tabindex="-1" data-sidebar-close aria-hidden="true" aria-label="Close navigation"></button>
     <div class="workspace">
@@ -995,6 +1126,7 @@ function Zb() {
   let e = document.querySelector(`#sidebar`),
     t = document.querySelector(`[data-sidebar-open]`),
     n = document.querySelector(`.sidebar-close`),
+    workspace = document.querySelector(`.workspace`),
     r = matchMedia(`(max-width: 900px)`),
     i = (e) =>
       e.querySelectorAll(
@@ -1003,33 +1135,36 @@ function Zb() {
     a = (a = !0) => {
       let i = document.body.classList.contains(`sidebar-open`);
       (document.body.classList.remove(`sidebar-open`),
+        workspace.removeAttribute(`inert`),
+        e.removeAttribute(`role`),
+        e.removeAttribute(`aria-modal`),
         t?.setAttribute(`aria-expanded`, `false`));
       if (r.matches) {
-        (e.setAttribute(`aria-hidden`, `true`), e.setAttribute(`inert`, ``));
+        if (i && a && e.contains(document.activeElement)) t?.focus();
+        e.setAttribute(`inert`, ``);
+        e.setAttribute(`aria-hidden`, `true`);
       } else {
         (e.setAttribute(`aria-hidden`, `false`), e.removeAttribute(`inert`));
       }
-      i && a && r.matches && t?.focus();
     },
     o = () => {
       if (!r.matches) return;
       (document.body.classList.add(`sidebar-open`),
         e.removeAttribute(`inert`),
         e.setAttribute(`aria-hidden`, `false`),
+        e.setAttribute(`role`, `dialog`),
+        e.setAttribute(`aria-modal`, `true`),
         t?.setAttribute(`aria-expanded`, `true`),
-        requestAnimationFrame(() => n?.focus()));
+        n?.focus(),
+        workspace.setAttribute(`inert`, ``));
     },
     s = () => {
-      if (r.matches) {
-        document.body.classList.contains(`sidebar-open`)
-          ? (e.removeAttribute(`inert`), e.setAttribute(`aria-hidden`, `false`))
-          : (e.setAttribute(`inert`, ``),
-            e.setAttribute(`aria-hidden`, `true`));
-      } else {
-        (document.body.classList.remove(`sidebar-open`),
-          e.removeAttribute(`inert`),
-          e.setAttribute(`aria-hidden`, `false`),
-          t?.setAttribute(`aria-expanded`, `false`));
+      if (r.matches && document.body.classList.contains(`sidebar-open`)) return;
+      const previousFocus = document.activeElement;
+      a(false);
+      if (r.matches && e.contains(previousFocus)) t?.focus();
+      else if (!r.matches && previousFocus === n) {
+        document.querySelector(`#sidebar-page-search`)?.focus();
       }
     },
     c = (t) => {
@@ -1042,7 +1177,7 @@ function Zb() {
       let a = [...i(e)].filter(
         (e) =>
           e.getClientRects().length &&
-          !e.closest(`.nav-group:not(.open) .nav-children`),
+          !e.closest(`[hidden], [inert]`),
       );
       if (!a.length) return;
       let o = a[0],
@@ -1080,37 +1215,59 @@ function Zb() {
     setInterval(l, 6e4),
     document.addEventListener(`click`, Qb),
     document.addEventListener(`keydown`, $b),
-    window.addEventListener(`hashchange`, ox));
+    window.addEventListener(`hashchange`, () => {
+      document.querySelector(`#sidebar-page-search`).value = ``;
+      ox();
+    }));
+  const search = document.querySelector(`#sidebar-page-search`);
+  search.addEventListener(`input`, () => renderSidebarNavigation());
+  search.addEventListener(`keydown`, (event) => {
+    if (event.key !== `Enter` || event.isComposing || !search.value.trim()) return;
+    event.preventDefault();
+    document.querySelector(`.nav-search-results a`)?.click();
+  });
 }
 function Qb(e) {
-  let t = e.target.closest(`.nav-toggle`);
-  if (t) {
-    let e = t.closest(`.nav-group`),
-      r = e.classList.toggle(`open`),
-      a = e.querySelector(`.nav-children`),
-      i = e.querySelector(`.nav-child-list`);
-    (t.setAttribute(`aria-expanded`, String(r)),
-      a?.setAttribute(`aria-hidden`, String(!r)),
-      r ? i?.removeAttribute(`inert`) : i?.setAttribute(`inert`, ``));
-    let n = {};
+  const toggle = e.target.closest(`.nav-toggle`);
+  if (toggle) {
+    const isOpen = toggle.getAttribute(`aria-expanded`) === `true`;
+    const panel = document.getElementById(toggle.getAttribute(`aria-controls`));
+    toggle.setAttribute(`aria-expanded`, String(!isOpen));
+    panel.inert = isOpen;
+    const expanded = sidebarDisclosureState();
+    expanded[toggle.dataset.navGroup] = !isOpen;
     try {
-      n = JSON.parse(localStorage.getItem(zb)) || {};
+      localStorage.setItem(zb, JSON.stringify(expanded));
     } catch {}
-    ((n[e.dataset.navGroup] = e.classList.contains(`open`)),
-      localStorage.setItem(zb, JSON.stringify(n)));
     return;
+  }
+  const sidebarLink = e.target.closest(`#sidebar a[href^="#"]`);
+  if (sidebarLink && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    document.querySelector(`#sidebar-page-search`).value = ``;
+    if (sidebarLink.getAttribute(`href`) === location.hash) {
+      e.preventDefault();
+      renderSidebarNavigation();
+      sidebarController.close(!1);
+      document.querySelector(`#app-main`)?.focus({ preventScroll: true });
+    }
   }
   let n = e.target.closest(`[data-popover-trigger]`);
   if (n) {
     (e.stopPropagation(), tx(n.dataset.popoverTrigger));
     return;
   }
-  (e.target.closest(`.popover`) || ex(),
-    e.target.closest(`a[href^='#']`) && sidebarController.close(!1));
+  if (!e.target.closest(`.popover`)) ex();
 }
 function $b(e) {
   sidebarController.trapFocus(e);
-  if (e.key !== `Escape`) return;
+  if (e.key !== `Escape` || e.defaultPrevented) return;
+  const search = document.querySelector(`#sidebar-page-search`);
+  if (e.target === search && search.value) {
+    e.preventDefault();
+    search.value = ``;
+    renderSidebarNavigation();
+    return;
+  }
   if (document.querySelector(`.popover.open`)) {
     ex(!0);
     return;
@@ -1210,39 +1367,16 @@ function ix() {
 function ax(e, t, n = ``) {
   return `<header class="page-header"><div class="page-heading"><div><p class="eyebrow">${$(routeSectionLabel())}</p><h1>${$(e)}</h1><p>${$(t)}</p></div>${n ? `<div class="page-actions">${n}</div>` : ``}</div></header>`;
 }
-function routeSectionLabel(e = Kb().name) {
-  let t = Jb(e);
-  if (t)
-    return (
-      {
-        database: `Database Setup`,
-        master: `Master File`,
-        reports: `Asset Reports`,
-        audit: `Audit Log`,
-      }[t] || `Asset Management System`
-    );
-  if (
-    [
-      `asset-lookup`,
-      `asset-details`,
-      `asset-history`,
-      `barcode`,
-      `equipment-details`,
-      `equipment-history`,
-    ].includes(e)
-  )
-    return `Master File`;
-  return (
-    {
-      dashboard: `Operations`,
-      "audit-log": `Audit Log`,
-      "general-history": `Audit Log`,
-      "audit-asset-history": `Audit Log`,
-      "rental-history": `Audit Log`,
-      "tie-up-history": `Audit Log`,
-      profile: `Account`,
-    }[e] || `Asset Management System`
-  );
+function routeSectionLabel(name = Kb().name, params = Kb().params) {
+  if (name === `profile`) return `Account`;
+  const page = sidebarDestination({ name, params });
+  for (const section of navigationSections) {
+    for (const item of section.items) {
+      if (item.route === page) return section.label;
+      if (item.children?.some(([route]) => route === page)) return item.label;
+    }
+  }
+  return `Asset Management System`;
 }
 function ox() {
   document.querySelector(`.modal-layer`) ||
@@ -1257,9 +1391,9 @@ function ox() {
   }
   let n = jx[e] || jx.profile;
   ((document.title = `${Ub[e] || `Dashboard`} · AMS`),
-    (document.querySelector(`#main-nav`).innerHTML = Yb(e)),
+    renderSidebarNavigation({ name: e, params: t }),
     (document.querySelector(`[data-section-context]`).textContent =
-      routeSectionLabel(e)),
+      routeSectionLabel(e, t)),
     (document.querySelector(`[data-page-context]`).textContent =
       Ub[e] || `Dashboard`),
     n(t),
@@ -1269,10 +1403,10 @@ function ox() {
         `That page is hidden because your account does not have permission.`,
         `error`,
       ),
-    document.querySelector(`#app-main`)?.focus({ preventScroll: !0 }),
     Db(),
     ex(),
     sidebarController.close(!1),
+    document.querySelector(`#app-main`)?.focus({ preventScroll: !0 }),
     window.scrollTo(0, 0),
     requestAnimationFrame(() => window.scrollTo(0, 0)),
     (Vb = () => ox()));
