@@ -1,0 +1,16 @@
+/*
+ * AMS compatibility stylesheet manifest.
+ *
+ * The active index.html and app.html entry points link their required
+ * stylesheets directly for parallel loading. Keep this aggregate in the
+ * same order for any legacy embedding that still loads CSS/styles.css.
+ */
+@import url("foundation.css");
+@import url("login.css");
+@import url("app-shell.css");
+@import url("dashboard.css");
+@import url("data-views.css");
+@import url("record-workflows.css");
+@import url("overlays.css");
+@import url("responsive.css");
+@import url("motion.css");

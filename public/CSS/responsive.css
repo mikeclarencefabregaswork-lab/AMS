@@ -1,0 +1,321 @@
+@media (width<=1180px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .detail-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .detail-hero-stats {
+    width: 100%;
+  }
+  .detail-hero-stats > div:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .report-layout {
+    grid-template-columns: 1fr;
+  }
+  .report-filter {
+    position: static;
+  }
+  .report-workflow-intro {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .report-workflow-intro ol {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+@media (width<=900px) {
+  .profile-grid,
+  .barcode-export-preview {
+    grid-template-columns: 1fr;
+  }
+  .record-detail-layout {
+    grid-template-columns: 1fr;
+  }
+  .record-detail-aside {
+    position: static;
+  }
+  .profile-card {
+    grid-row: auto;
+  }
+}
+@media (width<=680px) {
+  .stats-grid,
+  .rights-summary,
+  .rights-grid {
+    grid-template-columns: 1fr;
+  }
+  .stat-card {
+    min-height: 92px;
+  }
+  .table-toolbar,
+  .filter-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .table-toolbar > span {
+    align-self: flex-start;
+  }
+  .search-control,
+  .compact-select select {
+    width: 100%;
+  }
+  .department-filter select {
+    max-width: none;
+  }
+  .pms-date-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    min-width: 0;
+    width: 100%;
+    display: grid;
+  }
+  .pms-date-filter > strong {
+    grid-column: 1 / -1;
+  }
+  .pms-date-filter label {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+    min-width: 0;
+    display: grid;
+  }
+  .pms-date-filter input {
+    min-width: 0;
+    width: 100%;
+  }
+  .table-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .table-footer > div {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .table-footer > div .button {
+    flex: 1;
+  }
+  .form-grid.two-columns {
+    grid-template-columns: 1fr;
+  }
+  .workflow-section-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-grid .full {
+    grid-column: auto;
+  }
+  .workflow-section-grid .full {
+    grid-column: 1;
+  }
+  .rights-tools {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .detail-hero-stats {
+    grid-template-columns: 1fr 1fr;
+    display: grid;
+  }
+  .detail-hero-stats > div {
+    min-width: 0;
+    padding: 9px 12px;
+  }
+  .detail-list,
+  .report-summary {
+    grid-template-columns: 1fr;
+  }
+  .history-summary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .history-summary > div {
+    min-width: 180px;
+  }
+  .documents-panel > .panel-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .documents-panel > .panel-header .button {
+    width: 100%;
+  }
+  .document-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .document-row > .row-actions {
+    border-top: 1px solid var(--border);
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-top: 10px;
+  }
+  .document-picker {
+    padding: 14px;
+  }
+  .document-drop-zone {
+    padding: 26px 14px;
+  }
+  .document-picker-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .upload-file-summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .upload-file-summary .icon-button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  .report-summary > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-transfer-zone,
+  .danger-zone {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .report-summary {
+    grid-template-columns: 1fr;
+  }
+  .report-workflow-intro {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+  .report-workflow-intro > span {
+    width: 44px;
+    height: 44px;
+  }
+  .report-workflow-intro ol {
+    grid-column: 1;
+  }
+  .report-workflow-intro li {
+    flex: 1 1 130px;
+  }
+  .data-transfer-actions {
+    justify-content: stretch;
+  }
+  .data-transfer-actions .button {
+    flex: 1 1 180px;
+  }
+  .barcode-lookup-panel {
+    padding: 18px;
+  }
+  .barcode-stage {
+    min-height: 0;
+    padding: 12px;
+  }
+  .barcode-label {
+    padding: 18px 20px 15px;
+  }
+  .modal-layer {
+    padding: 8px;
+  }
+  .modal-card {
+    max-height: 95vh;
+  }
+  .modal-header,
+  .modal-footer {
+    padding: 14px;
+  }
+  .export-workflow {
+    padding: 14px;
+  }
+  .modal-footer .button {
+    flex: 1;
+  }
+  .barcode-workflow-summary {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 18px;
+  }
+  .barcode-workflow-summary dl {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .barcode-workflow-summary dl div {
+    min-width: 0;
+  }
+  .barcode-reader-form {
+    grid-template-columns: 1fr;
+  }
+  .barcode-reader-form .button {
+    width: 100%;
+    justify-content: center;
+  }
+  .handheld-scanner-ready {
+    grid-template-columns: auto 1fr;
+  }
+  .handheld-ready-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #print-label,
+  #print-label * {
+    visibility: visible !important;
+  }
+  #print-label {
+    width: calc(100% - 40mm);
+    height: auto;
+    aspect-ratio: 4 / 3;
+    padding: 0;
+    box-shadow: none;
+    border: 0;
+    position: fixed;
+    top: 20mm;
+    right: 20mm;
+    bottom: auto;
+    left: 20mm;
+  }
+  #print-label .barcode-label-canvas {
+    width: 100%;
+    height: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .toast-region {
+    width: auto;
+    max-height: calc(100dvh - 82px);
+    top: 68px;
+    right: 12px;
+    left: 12px;
+  }
+
+  .toast {
+    min-height: 66px;
+    grid-template-columns: 32px minmax(0, 1fr) 30px;
+    column-gap: 10px;
+    padding: 13px 12px 14px 15px;
+  }
+
+  .toast-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+
+  .toast-action {
+    margin-top: 1px;
+  }
+}
+
+@media (max-width: 420px) {
+  .toast-region {
+    top: 64px;
+    right: 8px;
+    left: 8px;
+  }
+
+  .toast {
+    border-radius: 13px;
+  }
+
+  .toast-accent {
+    border-radius: 13px 0 0 13px;
+  }
+}

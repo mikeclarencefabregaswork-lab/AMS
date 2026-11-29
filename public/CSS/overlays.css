@@ -1,0 +1,322 @@
+.modal-open {
+  overflow: hidden;
+}
+.modal-layer {
+  z-index: 100;
+  place-items: center;
+  padding: 24px;
+  display: grid;
+  position: fixed;
+  inset: 0;
+}
+.modal-backdrop {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  background: #031522ad;
+  position: absolute;
+  inset: 0;
+  animation: var(--motion-expand) var(--ease-enter) modalBackdropIn;
+}
+.modal-card {
+  width: min(100%, 680px);
+  max-height: min(92vh, 900px);
+  max-height: min(92dvh, 900px);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius);
+  flex-direction: column;
+  animation: var(--motion-expand) var(--ease-enter) modalIn;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+.modal-card.modal-normal {
+  width: min(100%, 760px);
+}
+.modal-card.modal-large {
+  width: min(100%, 960px);
+}
+.modal-header {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 20px 24px;
+  display: flex;
+}
+.modal-header h2 {
+  color: var(--strong);
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.modal-header p:not(.eyebrow) {
+  color: var(--muted);
+  margin: 5px 0 0;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+.modal-body {
+  overscroll-behavior: contain;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-gutter: stable;
+  overflow-y: auto;
+}
+.modal-footer {
+  flex: none;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 24px;
+  display: flex;
+  position: relative;
+  z-index: 1;
+}
+.confirm-message {
+  align-items: flex-start;
+  gap: 13px;
+  padding: 24px;
+  display: flex;
+}
+.confirm-message > svg {
+  width: 23px;
+  color: var(--warning);
+  flex: none;
+}
+.confirm-message p {
+  color: var(--text);
+  margin: 1px 0 0;
+  font-size: var(--text-label);
+  line-height: 1.6;
+}
+.export-options {
+  gap: 12px;
+  padding: 24px;
+  display: grid;
+}
+.export-workflow {
+  gap: 16px;
+  padding: 20px 24px;
+  display: grid;
+}
+.export-workflow .export-options {
+  padding: 0;
+}
+.workflow-notice {
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 11px;
+  padding: 13px;
+  display: grid;
+}
+.workflow-notice > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--teal-dark);
+}
+.workflow-notice strong {
+  color: var(--strong);
+  font-size: var(--text-label);
+}
+.workflow-notice p {
+  color: var(--muted);
+  margin: 3px 0 0;
+  font-size: var(--text-caption);
+  line-height: 1.55;
+}
+.export-options button {
+  min-height: 72px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  text-align: left;
+  border-radius: var(--radius-control);
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  transition:
+    color var(--motion-control) var(--ease-standard),
+    background-color var(--motion-control) var(--ease-standard),
+    border-color var(--motion-control) var(--ease-standard),
+    box-shadow var(--motion-control) var(--ease-standard),
+    transform var(--motion-control) var(--ease-standard);
+  display: flex;
+}
+.export-options button:hover {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 5%, var(--surface));
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+.export-options button > svg {
+  width: 24px;
+  color: var(--teal-dark);
+}
+.export-options button > svg:last-child {
+  width: 18px;
+  margin-left: auto;
+}
+.export-options button.loading > svg:last-child {
+  animation: exportToolPulse 0.8s var(--ease-standard) infinite alternate;
+}
+.export-options span {
+  gap: 4px;
+  display: grid;
+}
+.export-options strong {
+  color: var(--strong);
+  font-size: var(--text-label);
+}
+.export-options small {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+.export-tool-status {
+  color: var(--muted);
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+@keyframes exportToolPulse {
+  to {
+    opacity: 0.35;
+    transform: translateX(3px);
+  }
+}
+.modal-layer.closing {
+  pointer-events: none;
+}
+.modal-layer.closing .modal-backdrop {
+  animation: var(--motion-expand) var(--ease-standard) both modalBackdropOut;
+}
+.modal-layer.closing .modal-card {
+  animation: var(--motion-expand) var(--ease-standard) both modalOut;
+}
+.result-modal-layer {
+  z-index: 200;
+}
+.result-modal-card {
+  width: min(100%, 520px);
+  text-align: center;
+}
+.result-modal-close {
+  z-index: 1;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.result-modal-content {
+  justify-items: center;
+  gap: 7px;
+  padding: 36px 32px 28px;
+  display: grid;
+}
+.result-modal-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  place-items: center;
+  margin-bottom: 7px;
+  display: grid;
+}
+.result-modal-icon svg {
+  width: 34px;
+  height: 34px;
+}
+.result-modal-layer.open .result-modal-icon {
+  animation: 0.4s var(--ease-enter) resultIconIn;
+}
+.result-modal-layer.open .result-success .result-modal-icon svg {
+  animation: 0.38s 0.08s both ease-out resultCheckIn;
+}
+.result-modal-layer.open .result-error .result-modal-icon svg {
+  animation: 0.34s 0.08s both ease-out resultErrorIn;
+}
+.result-success .result-modal-icon {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+}
+.result-error .result-modal-icon {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+}
+.result-modal-content h2 {
+  color: var(--strong);
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+.result-modal-content > p:last-child {
+  color: var(--muted);
+  max-width: 340px;
+  margin: 2px 0 0;
+  font-size: var(--text-label);
+  line-height: 1.6;
+}
+.result-modal-card .modal-footer .button {
+  min-width: 110px;
+}
+@keyframes modalIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modalBackdropOut {
+  to {
+    opacity: 0;
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+@keyframes modalOut {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@keyframes resultIconIn {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+}
+@keyframes resultCheckIn {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(0.65);
+  }
+}
+@keyframes resultErrorIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-5px) scale(0.8);
+  }
+  45% {
+    transform: translateX(4px) scale(1);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+.sidebar-backdrop {
+  display: none;
+}

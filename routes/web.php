@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Ams\AssetsController;
+use App\Http\Controllers\Ams\AuditLogController;
+use App\Http\Controllers\Ams\AuthController;
+use App\Http\Controllers\Ams\DiagnosticsController;
+use App\Http\Controllers\Ams\FilesController;
+use App\Http\Controllers\Ams\HistoryController;
+use App\Http\Controllers\Ams\NotificationsController;
+use App\Http\Controllers\Ams\PagesController;
+use App\Http\Controllers\Ams\StateController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [PagesController::class, 'login']);
+Route::get('/index.php', [PagesController::class, 'login'])->name('login');
+Route::get('/app.php', [PagesController::class, 'workspace'])->name('workspace');
+Route::get('/diagnostics.php', DiagnosticsController::class);
+
+foreach (config('ams-pages') as $page) {
+    Route::get('/' . $page . '.php', [PagesController::class, 'page'])->defaults('page', $page);
+}
+
+Route::prefix('api')->group(function (): void {
+    Route::any('/auth.php', AuthController::class);
+    Route::any('/state.php', StateController::class);
+    Route::any('/assets.php', AssetsController::class);
+    Route::any('/history.php', HistoryController::class);
+    Route::any('/files.php', FilesController::class);
+    Route::any('/notifications.php', NotificationsController::class);
+    Route::any('/audit-log.php', AuditLogController::class);
+});
