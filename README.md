@@ -1,4 +1,4 @@
-# AMS v3 on Laravel
+# AMS on Laravel
 
 The Demo Company Asset Management System runs on Laravel 13 and MySQL. It uses the original page templates, styles, images, and JavaScript modules. The original `.php` links and JSON endpoints are Laravel routes, so existing links and browser workflows carry over.
 
