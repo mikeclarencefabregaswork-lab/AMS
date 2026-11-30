@@ -11,6 +11,7 @@ use App\Http\Controllers\Ams\HistoryController;
 use App\Http\Controllers\Ams\NotificationsController;
 use App\Http\Controllers\Ams\PagesController;
 use App\Http\Controllers\Ams\ProfileController;
+use App\Http\Controllers\Ams\SqlBackupController;
 use App\Http\Controllers\Ams\StateController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,6 +28,7 @@ Route::prefix('api')->group(function (): void {
     Route::any('/auth.php', AuthController::class);
     Route::put('/profile.php', ProfileController::class);
     Route::any('/state.php', StateController::class);
+    Route::get('/sql-backup.php', SqlBackupController::class);
     Route::any('/assets.php', AssetsController::class);
     Route::any('/history.php', HistoryController::class);
     Route::any('/files.php', FilesController::class);

@@ -61,7 +61,7 @@
   <noscript>This application requires JavaScript for its interface. Persistent data is stored in MySQL.</noscript>
   <script>
     window.__AMS_API_BASE__ = "api";
-    window.__AMS_ASSET_VERSION__ = "20261130-ams-label";
+    window.__AMS_ASSET_VERSION__ = "20261130-sql-backup";
     window.__AMS_COMPANY__ = <?= json_encode(config('ams.company', 'Demo Company'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.__AMS_CSRF_TOKEN__ = <?= json_encode(ams_csrf_token(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.__AMS_SESSION__ = <?= $userJson ?>;
@@ -74,7 +74,7 @@
   <script defer src="JS/audit-policy.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/icon-runtime.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/theme-icon.js?v=20260807-department-warecode-1"></script>
-  <script defer src="JS/app-core.js?v=20261130-inventory-1"></script>
+  <script defer src="JS/app-core.js?v=20261130-sql-backup"></script>
   <script defer src="JS/app-icons.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/app-pagination.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/app-ui.js?v=20261130-ams-label"></script>

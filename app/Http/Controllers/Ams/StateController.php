@@ -38,14 +38,7 @@ final class StateController
         ams_require_csrf();
         $data = ams_read_json();
         if (($data['action'] ?? '') === 'reset') {
-            ams_require_permission('database.manage');
-            try {
-                $reset = ams_reset_state();
-                return ams_json_response(['ok' => true, 'state' => $reset, 'savedAt' => date(DATE_ATOM)]);
-            } catch (Throwable $exception) {
-                error_log('AMS state reset failed: ' . $exception->getMessage());
-                return ams_json_response(['ok' => false, 'error' => 'The SQL baseline could not be restored.'], 500);
-            }
+            return ams_json_response(['ok' => false, 'error' => 'Use a daily SQL backup to recover the database.'], 410);
         }
         $state = $data['state'] ?? $data;
         if (!is_array($state)) {

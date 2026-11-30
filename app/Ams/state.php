@@ -1193,22 +1193,6 @@ function ams_sync_document_metadata(PDO $db, array $documents): void
     }
 }
 
-function ams_reset_state(): array
-{
-    $db = ams_db();
-    $result = $db->query('SELECT baseline_json FROM ams_app_state WHERE id = 1 LIMIT 1');
-    $row = $result->fetch();
-    $baseline = $row ? ams_decode_state_payload((string) ($row['baseline_json'] ?? '')) : null;
-    if (!is_array($baseline)) {
-        $baseline = ams_build_state_from_legacy($db);
-    }
-    if (ams_table_exists($db, 'ams_file_blobs')) {
-        $db->query('DELETE FROM ams_file_blobs');
-    }
-    $baseline['documents'] = [];
-    return ams_save_state($baseline);
-}
-
 function ams_sync_notifications(PDO $db, array $notifications): void
 {
     if (!ams_table_exists($db, 'ams_notifications')) {

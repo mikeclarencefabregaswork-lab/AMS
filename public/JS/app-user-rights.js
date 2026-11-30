@@ -254,84 +254,106 @@ async function saveProfile(form, setSaving) {
 function renderProfile() {
   let e = currentSignedInUser(),
     t = hasPermission(`database.manage`);
+  const sqlBackupUrl = `${window.__AMS_API_BASE__ || `api`}/sql-backup.php`;
+  const sqlBackupCard = e.active !== false && String(e.role || ``).trim().toLowerCase() === `system administrator` ? `
+    <article class="panel data-transfer-zone specialized-workflow-card">
+      <span class="specialized-workflow-icon">${Ob(`hard-drive`)}</span>
+      <div class="specialized-workflow-copy">
+        <h2>Daily SQL backup</h2>
+        <p id="sql-backup-help">Includes workspace records and uploaded files. For recovery, import the SQL file into a separate MySQL database.</p>
+        <p data-sql-backup-status role="status">Checking for the latest backup…</p>
+      </div>
+      <div class="data-transfer-actions" data-sql-backup-download hidden>
+        <a class="button primary" href="${$(sqlBackupUrl)}?download=1" aria-describedby="sql-backup-help">${Ob(`download`)} Download latest SQL backup</a>
+      </div>
+    </article>` : ``;
   document.querySelector(`#app-main`).innerHTML =
-    `${ax(`My profile`, `Update your profile and manage workspace backups.`)}<section class="profile-grid"><aside class="panel profile-card" aria-label="Signed-in account summary"><span class="avatar profile-avatar-xl">${$(e.initials)}</span><p class="eyebrow">SIGNED-IN ACCOUNT</p><h2>${$(e.name)}</h2><p>${$(e.email)}</p><span class="role-chip">${$(e.role)}</span><dl class="profile-facts"><div><dt>${Ob(`building-2`)} Department</dt><dd>${$(S.resolve(`departments`, e.departmentId) || `Unassigned`)}</dd></div><div><dt>${Ob(`hard-drive`)} Data location</dt><dd>Local MySQL database</dd></div></dl></aside><article class="panel profile-form-panel"><div class="panel-header"><div><p class="eyebrow">ACCOUNT DETAILS</p><h2>Profile information</h2><p>These details identify your actions throughout the audit history.</p></div><span class="panel-icon">${Ob(`user-round`)}</span></div><form id="profile-form" class="form-grid two-columns profile-form">${Pb({ label: `Display name`, name: `name`, value: e.name, required: !0 })}${Pb({ label: `Email`, name: `email`, type: `email`, value: e.email, required: !0 })}<label class="field system-generated-field"><span>Username</span><input name="username" type="text" autocomplete="username" value="${$(e.username)}" readonly /></label><div class="form-actions full"><button class="button primary" type="submit" disabled>${Ob(`save`)} Save profile</button></div></form></article>${t ? `<article class="panel data-transfer-zone specialized-workflow-card"><span class="specialized-workflow-icon">${Ob(`hard-drive`)}</span><div class="specialized-workflow-copy"><p class="eyebrow">DATABASE TRANSFER</p><h2>Export or restore a workspace backup</h2><p id="backup-transfer-help">Download a backup of your records or restore a previous backup.</p><div class="workflow-notice compact" role="note">${Ob(`circle-alert`)}<div><strong>Documents remain server-managed</strong><p>Backup JSON contains record metadata; uploaded document bytes remain in MySQL document storage.</p></div></div></div><div class="data-transfer-actions"><button class="button secondary" type="button" data-backup-download aria-describedby="backup-transfer-help">${Ob(`download`)} Download backup</button><button class="button primary" type="button" data-backup-restore aria-describedby="backup-transfer-help">${Ob(`upload`)} Restore backup</button><input id="backup-file-input" type="file" accept="application/json,.json" data-backup-file hidden></div></article>` : ``}<article class="panel danger-zone specialized-workflow-card"><span class="specialized-workflow-icon danger">${Ob(`triangle-alert`)}</span><div class="specialized-workflow-copy"><p class="eyebrow">SQL BASELINE</p><h2>Reset workspace</h2><p id="reset-workspace-help">Restore the first server-loaded SQL state and clear uploaded document files. Your theme preference is preserved.</p></div><button class="button danger" type="button" data-reset aria-describedby="reset-workspace-help">${Ob(`rotate-ccw`)} Restore SQL baseline</button></article></section>`;
+    `${ax(`My profile`, `Update your profile and manage workspace backups.`)}<section class="profile-grid"><aside class="panel profile-card" aria-label="Signed-in account summary"><span class="avatar profile-avatar-xl">${$(e.initials)}</span><p class="eyebrow">SIGNED-IN ACCOUNT</p><h2>${$(e.name)}</h2><p>${$(e.email)}</p><span class="role-chip">${$(e.role)}</span><dl class="profile-facts"><div><dt>${Ob(`building-2`)} Department</dt><dd>${$(S.resolve(`departments`, e.departmentId) || `Unassigned`)}</dd></div><div><dt>${Ob(`hard-drive`)} Data location</dt><dd>Local MySQL database</dd></div></dl></aside><article class="panel profile-form-panel"><div class="panel-header"><div><p class="eyebrow">ACCOUNT DETAILS</p><h2>Profile information</h2><p>These details identify your actions throughout the audit history.</p></div><span class="panel-icon">${Ob(`user-round`)}</span></div><form id="profile-form" class="form-grid two-columns profile-form">${Pb({ label: `Display name`, name: `name`, value: e.name, required: !0 })}${Pb({ label: `Email`, name: `email`, type: `email`, value: e.email, required: !0 })}<label class="field system-generated-field"><span>Username</span><input name="username" type="text" autocomplete="username" value="${$(e.username)}" readonly /></label><div class="form-actions full"><button class="button primary" type="submit" disabled>${Ob(`save`)} Save profile</button></div></form></article>${t ? `<article class="panel data-transfer-zone specialized-workflow-card"><span class="specialized-workflow-icon">${Ob(`hard-drive`)}</span><div class="specialized-workflow-copy"><p class="eyebrow">DATABASE TRANSFER</p><h2>Export or restore a workspace backup</h2><p id="backup-transfer-help">Download a backup of your records or restore a previous backup.</p><div class="workflow-notice compact" role="note">${Ob(`circle-alert`)}<div><strong>Documents remain server-managed</strong><p>Backup JSON contains record metadata; uploaded document bytes remain in MySQL document storage.</p></div></div></div><div class="data-transfer-actions"><button class="button secondary" type="button" data-backup-download aria-describedby="backup-transfer-help">${Ob(`download`)} Download backup</button><button class="button primary" type="button" data-backup-restore aria-describedby="backup-transfer-help">${Ob(`upload`)} Restore backup</button><input id="backup-file-input" type="file" accept="application/json,.json" data-backup-file hidden></div></article>` : ``}${sqlBackupCard}</section>`;
   const form = document.querySelector(`#profile-form`);
   const setSaving = trackEditForm(form, form.querySelector(`button[type="submit"]`));
   form.addEventListener(`submit`, (event) => {
     event.preventDefault();
     saveProfile(form, setSaving);
   });
-  (document
-      .querySelector(`[data-backup-download]`)
-      ?.addEventListener(`click`, () => {
-        let e = {
-            format: `AMS_DATABASE_BACKUP`,
-            backupVersion: 1,
-            exportedAt: new Date().toISOString(),
-            database: S.snapshot(),
-          },
-          t = new Blob([JSON.stringify(e, null, 2)], {
-            type: `application/json`,
-          }),
-          n = URL.createObjectURL(t),
-          r = document.createElement(`a`),
-          i = new Date().toISOString().slice(0, 10);
-        ((r.href = n),
-          (r.download = `AMS-Database-Backup-${i}.json`),
-          document.body.appendChild(r),
-          r.click(),
-          r.remove(),
-          setTimeout(() => URL.revokeObjectURL(n), 1e3),
-          kb(`Database backup downloaded.`));
-      }),
-    document
-      .querySelector(`[data-backup-restore]`)
-      ?.addEventListener(`click`, () =>
-        document.querySelector(`[data-backup-file]`)?.click(),
-      ),
-    document
-      .querySelector(`[data-backup-file]`)
-      ?.addEventListener(`change`, async (e) => {
-        let t = e.target.files?.[0];
-        e.target.value = ``;
-        if (!t) return;
-        try {
-          if (t.size > 25 * 1024 * 1024)
-            throw Error(`The database backup must be 25 MB or smaller.`);
-          let e = JSON.parse(await t.text()),
-            n =
-              e?.format === `AMS_DATABASE_BACKUP` && e?.backupVersion === 1
-                ? e.database
-                : e;
-          if (!n || n.version !== 1 || !Array.isArray(n.assets))
-            throw Error(`This is not a supported AMS database backup.`);
-          Nb({
-            title: `Restore database backup?`,
-            message: `This will replace the current workspace records with ${n.assets.length} assets from ${t.name}.`,
-            confirmText: `Restore backup`,
-            onConfirm: () => {
-              (S.restoreBackup(n),
-                kb(`Database backup restored successfully.`).then(() =>
-                  location.reload(),
-                ));
-            },
-          });
-        } catch (e) {
-          kb(e.message || `The database backup could not be read.`, `error`);
+  const sqlBackupStatus = document.querySelector(`[data-sql-backup-status]`);
+  if (sqlBackupStatus) {
+    const download = document.querySelector(`[data-sql-backup-download]`);
+    fetch(sqlBackupUrl, { credentials: `same-origin` })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const { backup } = await response.json();
+        if (!backup) {
+          sqlBackupStatus.textContent = `No daily SQL backup is available yet.`;
+          return;
         }
-      }),
-    document.querySelector(`[data-reset]`).addEventListener(`click`, () =>
-      Nb({
-        title: `Restore the SQL baseline?`,
-        message: `All changes made after the first SQL load and all uploaded files will be permanently removed.`,
-        confirmText: `Reset workspace`,
-        onConfirm: async () => {
-          (await M.clear(),
-            await S.restoreDatabaseBaseline(),
-            kb(`SQL baseline restored.`),
-            setTimeout(() => location.reload(), 250));
+        const savedAt = new Date(backup.createdAt).toLocaleString(undefined, {
+          dateStyle: `medium`,
+          timeStyle: `short`,
+        });
+        sqlBackupStatus.textContent = `Latest backup: ${savedAt}`;
+        download.hidden = false;
+      })
+      .catch(() => {
+        sqlBackupStatus.textContent = `Could not check for daily SQL backups.`;
+      });
+  }
+  document
+    .querySelector(`[data-backup-download]`)
+    ?.addEventListener(`click`, () => {
+      let e = {
+          format: `AMS_DATABASE_BACKUP`,
+          backupVersion: 1,
+          exportedAt: new Date().toISOString(),
+          database: S.snapshot(),
         },
-      }),
-    ));
+        t = new Blob([JSON.stringify(e, null, 2)], {
+          type: `application/json`,
+        }),
+        n = URL.createObjectURL(t),
+        r = document.createElement(`a`),
+        i = new Date().toISOString().slice(0, 10);
+      ((r.href = n),
+        (r.download = `AMS-Database-Backup-${i}.json`),
+        document.body.appendChild(r),
+        r.click(),
+        r.remove(),
+        setTimeout(() => URL.revokeObjectURL(n), 1e3),
+        kb(`Database backup downloaded.`));
+    });
+  document
+    .querySelector(`[data-backup-restore]`)
+    ?.addEventListener(`click`, () =>
+      document.querySelector(`[data-backup-file]`)?.click(),
+    );
+  document
+    .querySelector(`[data-backup-file]`)
+    ?.addEventListener(`change`, async (e) => {
+      let t = e.target.files?.[0];
+      e.target.value = ``;
+      if (!t) return;
+      try {
+        if (t.size > 25 * 1024 * 1024)
+          throw Error(`The database backup must be 25 MB or smaller.`);
+        let e = JSON.parse(await t.text()),
+          n =
+            e?.format === `AMS_DATABASE_BACKUP` && e?.backupVersion === 1
+              ? e.database
+              : e;
+        if (!n || n.version !== 1 || !Array.isArray(n.assets))
+          throw Error(`This is not a supported AMS database backup.`);
+        Nb({
+          title: `Restore database backup?`,
+          message: `This will replace the current workspace records with ${n.assets.length} assets from ${t.name}.`,
+          confirmText: `Restore backup`,
+          onConfirm: () => {
+            (S.restoreBackup(n),
+              kb(`Database backup restored successfully.`).then(() =>
+                location.reload(),
+              ));
+          },
+        });
+      } catch (e) {
+        kb(e.message || `The database backup could not be read.`, `error`);
+      }
+    });
 }

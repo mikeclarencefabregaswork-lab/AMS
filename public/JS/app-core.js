@@ -793,27 +793,6 @@ var S = {
     subscribe(e) {
       return (f.add(e), () => f.delete(e));
     },
-    async restoreDatabaseBaseline() {
-      let response = await fetch(
-        `${window.__AMS_API_BASE__ || `api`}/state.php`,
-        {
-          method: `POST`,
-          credentials: `same-origin`,
-          headers: {
-            "Content-Type": `application/json`,
-            "X-CSRF-Token": window.__AMS_CSRF_TOKEN__ || ``,
-          },
-          body: JSON.stringify({ action: `reset` }),
-        },
-      );
-      let result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok)
-        throw Error(result.error || `The SQL baseline could not be restored.`);
-      cachedDatabase = p(result.state);
-      window.__AMS_BOOTSTRAP__ = cachedDatabase;
-      f.forEach((subscriber) => subscriber());
-      return p(cachedDatabase);
-    },
     restoreBackup(e) {
       if (!e || typeof e !== `object` || e.version !== 1)
         throw Error(`This is not a supported AMS database backup.`);
