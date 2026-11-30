@@ -25,7 +25,7 @@
     onload="this.onload=null;this.rel='stylesheet'" />
   <link
     rel="preload"
-    href="CSS/dashboard.css?v=20260807-department-warecode-1"
+    href="CSS/dashboard.css?v=20261130-dashboard-columns"
     as="style"
     onload="this.onload=null;this.rel='stylesheet'" />
   <link
@@ -78,7 +78,7 @@
   <script defer src="JS/app-icons.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/app-pagination.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/app-ui.js?v=20261130-ams-label"></script>
-  <script defer src="JS/app-dashboard.js?v=20260807-department-warecode-1"></script>
+  <script defer src="JS/app-dashboard.js?v=20261130-dashboard-columns"></script>
   <script defer src="JS/app-bootstrap.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/header-clock.js?v=20260807-department-warecode-1"></script>
 </body>

@@ -2,11 +2,25 @@
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
     "stats stats stats stats stats stats stats stats stats stats stats stats"
-    "attention attention attention attention distribution distribution distribution distribution distribution distribution distribution distribution"
-    "quick quick quick quick activity activity activity activity activity activity activity activity";
-  align-items: stretch;
+    "priority priority priority priority portfolio portfolio portfolio portfolio portfolio portfolio portfolio portfolio";
+  align-items: start;
   gap: 18px;
   display: grid;
+}
+
+.dashboard-column {
+  min-width: 0;
+  flex-direction: column;
+  gap: inherit;
+  display: flex;
+}
+
+.dashboard-priority {
+  grid-area: priority;
+}
+
+.dashboard-portfolio {
+  grid-area: portfolio;
 }
 
 .stats-grid {
@@ -437,11 +451,6 @@
   text-align: right;
 }
 
-.dashboard-no-quick .activity-panel,
-.dashboard-no-activity .quick-panel {
-  grid-column: 1 / -1;
-}
-
 @media (width <= 1080px) {
   .dashboard-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -451,6 +460,10 @@
       "quick"
       "distribution"
       "activity";
+  }
+
+  .dashboard-column {
+    display: contents;
   }
 
   .dashboard-layout.dashboard-no-quick {

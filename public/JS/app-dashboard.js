@@ -119,30 +119,34 @@ function ux() {
         ${lx(`Departments covered`, String(new Set(assets.map((asset) => asset.departmentId).filter(Boolean)).size), `With assigned equipment`, `building-2`, `purple`)}
       </section>
 
-      <article class="panel attention-panel">
-        <div class="panel-header"><div><p class="eyebrow">PRIORITY QUEUE</p><h2>Needs attention</h2><p>Maintenance and PMS items to review first.</p></div><span class="attention-count" aria-label="${attentionAssets.length} assets need attention">${attentionAssets.length}</span></div>
-        <div class="attention-summary"><span>${Ob(`triangle-alert`)}</span><div><strong>${attentionAssets.length ? `${attentionAssets.length} asset${attentionAssets.length === 1 ? `` : `s`} require review` : `Portfolio is on track`}</strong><p>${attentionAssets.length ? `${attentionAssets.filter((asset) => /due/i.test(asset.status)).length} due soon · ${attentionAssets.filter((asset) => /maintenance/i.test(asset.status)).length} in maintenance` : `No maintenance or due-soon assets are currently recorded.`}</p></div></div>
-        ${attentionRows ? `<ul class="attention-list">${attentionRows}</ul>` : Lb(`No assets need attention`, `Maintenance and due-soon records will appear here.`, `circle-check`)}
-        ${canViewAssets && attentionRows ? `<footer class="panel-footer-link"><a href="#asset-list">Open asset registry ${Ob(`arrow-right`)}</a></footer>` : ``}
-      </article>
+      <div class="dashboard-column dashboard-priority">
+        <article class="panel attention-panel">
+          <div class="panel-header"><div><p class="eyebrow">PRIORITY QUEUE</p><h2>Needs attention</h2><p>Maintenance and PMS items to review first.</p></div><span class="attention-count" aria-label="${attentionAssets.length} assets need attention">${attentionAssets.length}</span></div>
+          <div class="attention-summary"><span>${Ob(`triangle-alert`)}</span><div><strong>${attentionAssets.length ? `${attentionAssets.length} asset${attentionAssets.length === 1 ? `` : `s`} require review` : `Portfolio is on track`}</strong><p>${attentionAssets.length ? `${attentionAssets.filter((asset) => /due/i.test(asset.status)).length} due soon · ${attentionAssets.filter((asset) => /maintenance/i.test(asset.status)).length} in maintenance` : `No maintenance or due-soon assets are currently recorded.`}</p></div></div>
+          ${attentionRows ? `<ul class="attention-list">${attentionRows}</ul>` : Lb(`No assets need attention`, `Maintenance and due-soon records will appear here.`, `circle-check`)}
+          ${canViewAssets && attentionRows ? `<footer class="panel-footer-link"><a href="#asset-list">Open asset registry ${Ob(`arrow-right`)}</a></footer>` : ``}
+        </article>
 
-      <article class="panel distribution-panel">
-        <div class="panel-header"><div><p class="eyebrow">PORTFOLIO MIX</p><h2>Asset distribution</h2><p>${assets.length} assets across ${categoryTotals.length} categor${categoryTotals.length === 1 ? `y` : `ies`}.</p></div><span class="panel-icon">${Ob(`chart-no-axes-column-increasing`)}</span></div>
-        ${distributionRows ? `<div class="bar-chart" role="list" aria-label="Asset totals by category">${distributionRows}</div>` : Lb(`No distribution data`, `Asset categories will appear after records are added.`, `chart-pie`)}
-        ${statusRows ? `<div class="status-strip" aria-label="Asset totals by status">${statusRows}</div>` : ``}
-      </article>
+        ${
+          quickActions
+            ? `<article class="panel quick-panel"><div class="panel-header"><div><p class="eyebrow">QUICK ACTIONS</p><h2>Common tasks</h2><p>Go directly to frequent workflows.</p></div></div><div class="quick-actions">${quickActions}</div></article>`
+            : ``
+        }
+      </div>
 
-      ${
-        quickActions
-          ? `<article class="panel quick-panel"><div class="panel-header"><div><p class="eyebrow">QUICK ACTIONS</p><h2>Common tasks</h2><p>Go directly to frequent workflows.</p></div></div><div class="quick-actions">${quickActions}</div></article>`
-          : ``
-      }
+      <div class="dashboard-column dashboard-portfolio">
+        <article class="panel distribution-panel">
+          <div class="panel-header"><div><p class="eyebrow">PORTFOLIO MIX</p><h2>Asset distribution</h2><p>${assets.length} assets across ${categoryTotals.length} categor${categoryTotals.length === 1 ? `y` : `ies`}.</p></div><span class="panel-icon">${Ob(`chart-no-axes-column-increasing`)}</span></div>
+          ${distributionRows ? `<div class="bar-chart" role="list" aria-label="Asset totals by category">${distributionRows}</div>` : Lb(`No distribution data`, `Asset categories will appear after records are added.`, `chart-pie`)}
+          ${statusRows ? `<div class="status-strip" aria-label="Asset totals by status">${statusRows}</div>` : ``}
+        </article>
 
-      ${
-        canViewAudit
-          ? `<article class="panel activity-panel"><div class="panel-header"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>Workspace audit trail</h2><p>The six latest recorded changes.</p></div><a href="#audit-log">Open audit log ${Ob(`arrow-right`)}</a></div>${activityRows ? `<ol class="activity-list">${activityRows}</ol>` : Lb(`No recent activity`, `Recorded workspace changes will appear here.`, `history`)}</article>`
-          : ``
-      }
+        ${
+          canViewAudit
+            ? `<article class="panel activity-panel"><div class="panel-header"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>Workspace audit trail</h2><p>The six latest recorded changes.</p></div><a href="#audit-log">Open audit log ${Ob(`arrow-right`)}</a></div>${activityRows ? `<ol class="activity-list">${activityRows}</ol>` : Lb(`No recent activity`, `Recorded workspace changes will appear here.`, `history`)}</article>`
+            : ``
+        }
+      </div>
     </section>`;
 
   document
