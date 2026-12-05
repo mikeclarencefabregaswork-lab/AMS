@@ -161,8 +161,8 @@ function fx(e) {
             Nb({
               title: `Delete record?`,
               message: `This permanently removes the reference value. Values used by existing records are protected.`,
-              onConfirm: () => {
-                (S.remove(e.collection, t.dataset.delete, {
+              onConfirm: async () => {
+                (await S.remove(e.collection, t.dataset.delete, {
                   module: e.title,
                   label: `Reference record`,
                 }),
@@ -184,7 +184,7 @@ function px(e, t = null) {
     content: n,
     confirmText: t ? `Save changes` : `Create record`,
     editForm: t ? `#reference-form` : null,
-    onConfirm: (n) => {
+    onConfirm: async (n) => {
       let r = n.querySelector(`#reference-form`);
       if (!r.reportValidity()) return !1;
       let i = Fb(r);
@@ -219,11 +219,11 @@ function px(e, t = null) {
       )
         throw Error(`A record with this name or code already exists.`);
       let o = t
-        ? S.update(e.collection, t.id, i, {
+        ? await S.update(e.collection, t.id, i, {
             module: e.title,
             label: `Reference record`,
           })
-        : S.create(e.collection, i, {
+        : await S.create(e.collection, i, {
             module: e.title,
             label: `Reference record`,
           });

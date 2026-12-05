@@ -77,7 +77,6 @@ function bindDocumentPanel(
   {
     collection = `assets`,
     refresh,
-    logFileAccess = !1,
     deleteMessage = `The file will be removed from MySQL document storage.`,
   } = {},
 ) {
@@ -92,7 +91,7 @@ function bindDocumentPanel(
       button.addEventListener(`click`, async () => {
         let documentId = button.dataset.docView || button.dataset.docDownload,
           documentRecord = S.get(`documents`, documentId),
-          file = await M.get(documentId);
+          file = await M.get(documentId, Boolean(button.dataset.docDownload));
         if (!file)
           return kb(`The file data is unavailable on this device.`, `error`);
         let objectUrl = URL.createObjectURL(file);
@@ -105,13 +104,6 @@ function bindDocumentPanel(
           link.click();
         }
         setTimeout(() => URL.revokeObjectURL(objectUrl), 3e4);
-        if (logFileAccess)
-          S.log(
-            button.dataset.docView ? `VIEWED` : `DOWNLOADED`,
-            `Documents`,
-            `${documentRecord.name} ${button.dataset.docView ? `viewed` : `downloaded`}`,
-            record.id,
-          );
       }),
     );
   document.querySelectorAll(`[data-doc-delete]`).forEach((button) =>
@@ -123,10 +115,9 @@ function bindDocumentPanel(
           let documentRecord = S.get(`documents`, button.dataset.docDelete);
           await M.remove(button.dataset.docDelete);
           await removeWorkspaceDocument(documentRecord);
-          S.remove(`documents`, button.dataset.docDelete, {
-            module: `Documents`,
-            label: `Document`,
-          });
+          const state = S.snapshot();
+          state.documents = state.documents.filter((item) => item.id !== documentRecord.id);
+          S.replaceState(state);
           kb(`Document deleted.`);
           refresh?.();
         },
@@ -296,7 +287,12 @@ function showUnifiedDocumentPicker(e, t, documentCollection = `assets`) {
             : `Saving this file to MySQL document storage…`,
         ),
           s && d.push(s),
-          await M.put((o.documentId = h(`doc`)), o.file),
+          await M.put((o.documentId = h(`doc`)), o.file, {
+            asset_id: asset.id,
+            storage_category: s?.category,
+            storage_record_folder: s?.recordFolder,
+            storage_path: s?.relativePath,
+          }),
           l.push({ id: o.documentId, item: o, stored: s }));
       }
       if (i || !e.isConnected) {
@@ -306,26 +302,24 @@ function showUnifiedDocumentPicker(e, t, documentCollection = `assets`) {
         );
         return !1;
       }
-      (l.forEach(({ id: e, item: n, stored: r }) => {
-        (S.create(
-          `documents`,
-          {
-            id: e,
-            assetId: asset.id,
-            name: n.file.name,
-            type: n.file.type,
-            size: n.file.size,
-            uploadedAt: new Date().toISOString(),
-            storageCategory: r?.category || ``,
-            storageRecordFolder: r?.recordFolder || ``,
-            storedFileName: r?.fileName || ``,
-            storagePath: r?.relativePath || `MySQL document storage`,
-          },
-          { module: `Documents`, label: `Document` },
-        ),
-          u(n, 100, `Upload complete`, `The document was saved successfully.`));
-      }),
-        await new Promise((e) => setTimeout(e, 250)),
+      const state = S.snapshot();
+      for (const { id, item, stored } of l) {
+        state.documents.push({
+          id,
+          assetId: asset.id,
+          name: item.file.name,
+          type: item.file.type,
+          size: item.file.size,
+          uploadedAt: new Date().toISOString(),
+          storageCategory: stored?.category || ``,
+          storageRecordFolder: stored?.recordFolder || ``,
+          storedFileName: stored?.fileName || item.file.name,
+          storagePath: stored?.relativePath || `MySQL document storage`,
+        });
+        u(item, 100, `Upload complete`, `The document was saved successfully.`);
+      }
+      S.replaceState(state);
+      (        await new Promise((e) => setTimeout(e, 250)),
         kb(
           `${l.length} document${l.length === 1 ? `` : `s`} uploaded${d.length ? ` to ${d[0].relativePath.substring(0, d[0].relativePath.lastIndexOf(`/`))}.` : ` to MySQL document storage.`}`,
         ),

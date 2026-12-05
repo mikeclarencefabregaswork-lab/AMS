@@ -230,13 +230,13 @@ function renderAssetList() {
         Nb({
           title: `Delete asset?`,
           message: `The asset will be hidden from the website but retained in the database.`,
-          onConfirm: () => {
+          onConfirm: async () => {
             let e = n.dataset.delete;
-            (S.remove(`assets`, e, {
+            (await S.remove(`assets`, e, {
               module: `Asset Registry`,
               label: `Asset`,
             }),
-              S.waitForSave().finally(() => refreshPmsNotifications()),
+              refreshPmsNotifications(),
               kb(`Asset deleted and hidden from the website.`),
               l(),
               renderAssetRows());
@@ -455,8 +455,7 @@ function _x(e = null) {
     onConfirm: async (t) => {
       let n = t.querySelector(`#asset-form`);
       if (!n.reportValidity()) return !1;
-      let beforeSave = S.snapshot(),
-        r = Fb(n);
+      const r = Fb(n);
       e || ((r.assetId = generateNextAssetId(r.custodian)), (r.id = r.assetId));
       if (
         ((r.bizboxCode = String(r.bizboxCode || ``)
@@ -478,20 +477,14 @@ function _x(e = null) {
         ))
       )
         throw Error(`Asset ID, Bizbox Code, and serial number must be unique.`);
-      try {
-        let i = await S.saveAsset(r, e ? `update` : `create`);
-        (markRecordSaved(i.id),
-          kb(e ? `Asset updated.` : `Asset registered.`),
-          Kb().name === `dashboard`
-            ? ux()
-            : Kb().name === `asset-details`
-              ? qb(`asset-details?id=${i.id}`, !0)
-              : renderAssetList());
-        return !0;
-      } catch (error) {
-        S.replaceState(beforeSave);
-        throw error;
-      }
+      const saved = await S.saveAsset(r, e ? `update` : `create`);
+      markRecordSaved(saved.id);
+      kb(e ? `Asset updated.` : `Asset registered.`);
+      const route = Kb().name;
+      if (route === `dashboard`) ux();
+      else if (route === `asset-details`) qb(`asset-details?id=${saved.id}`, !0);
+      else renderAssetList();
+      return true;
     },
   });
   let r = n.querySelector(`#asset-form`),
@@ -608,9 +601,9 @@ function renderAgreementList(e, t) {
             Nb({
               title: `Delete agreement?`,
               message: `The agreement will be hidden from the website but retained in the database.`,
-              onConfirm: () => {
+              onConfirm: async () => {
                 let recordId = n.dataset.delete;
-                (S.remove(e, recordId, {
+                (await S.remove(e, recordId, {
                   module: t,
                   label: `Agreement`,
                 }),
@@ -694,15 +687,15 @@ function yx(e, t, n = null) {
     content: r,
     size: `large`,
     editForm: n ? `#equipment-form` : null,
-    onConfirm: (r) => {
+    onConfirm: async (r) => {
       let i = r.querySelector(`form`);
       if (!i.reportValidity()) return !1;
       let a = Fb(i);
       if (a.endDate < a.startDate)
         throw Error(`End date must be on or after the start date.`);
       let o = n
-        ? S.update(e, n.id, a, { module: t, label: `Agreement` })
-        : S.create(e, { ...a, type: e }, { module: t, label: `Agreement` });
+        ? await S.update(e, n.id, a, { module: t, label: `Agreement` })
+        : await S.create(e, { ...a, type: e }, { module: t, label: `Agreement` });
       (markRecordSaved(o.id),
         kb(n ? `Agreement updated.` : `Agreement created.`),
         renderAgreementList(e, t));
@@ -841,12 +834,12 @@ function renderAssetDetails(route) {
     Nb({
       title: `Delete asset?`,
       message: `The asset will be hidden from the website but retained in the database.`,
-      onConfirm: () => {
-        S.remove(`assets`, asset.id, {
+      onConfirm: async () => {
+        await S.remove(`assets`, asset.id, {
           module: `Asset Registry`,
           label: `Asset`,
         });
-        S.waitForSave().finally(() => refreshPmsNotifications());
+        refreshPmsNotifications();
         kb(`Asset deleted and hidden from the website.`);
         qb(`asset-list`);
       },
@@ -854,7 +847,6 @@ function renderAssetDetails(route) {
   );
   bindDocumentPanel(asset, route, {
     refresh: () => renderAssetDetails(route),
-    logFileAccess: !0,
   });
 }
 function renderAssetHistory(e) {

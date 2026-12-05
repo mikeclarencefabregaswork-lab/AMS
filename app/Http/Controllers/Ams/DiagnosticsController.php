@@ -12,6 +12,7 @@ final class DiagnosticsController
     public function __invoke(): Response
     {
         $user = ams_require_login(false);
+        ams_require_administrator($user);
         $checks = [];
         $add = static function (string $name, bool $ok, string $detail) use (&$checks): void {
           $checks[] = ['name' => $name, 'ok' => $ok, 'detail' => $detail];
@@ -21,6 +22,12 @@ final class DiagnosticsController
         $add('PDO MySQL extension', extension_loaded('pdo_mysql'), extension_loaded('pdo_mysql') ? 'Loaded' : 'Not loaded');
         $add('JSON extension', extension_loaded('json'), extension_loaded('json') ? 'Loaded' : 'Not loaded');
         $add('Fileinfo extension', extension_loaded('fileinfo'), extension_loaded('fileinfo') ? 'Loaded' : 'Not loaded');
+        $uploadLimit = (string) ini_get('upload_max_filesize');
+        $postLimit = (string) ini_get('post_max_size');
+        $add('File uploads', (bool) ini_get('file_uploads'), ini_get('file_uploads') ? 'Enabled' : 'Enable file_uploads');
+        $add('upload_max_filesize', ini_parse_quantity($uploadLimit) >= AMS_MAX_UPLOAD_BYTES, $uploadLimit . ' (minimum 5M)');
+        $postBytes = ini_parse_quantity($postLimit);
+        $add('post_max_size', $postBytes === 0 || $postBytes >= AMS_MIN_POST_BYTES, $postLimit . ' (minimum 52M or unlimited)');
 
         try {
           $db = ams_db();

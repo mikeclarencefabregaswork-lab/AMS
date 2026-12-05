@@ -319,13 +319,13 @@ function ams_load_state(): array
         $state = ams_decode_state_payload($row['state_json']);
         if (is_array($state) && (int) ($state['version'] ?? 0) === 1) {
             $state = ams_reconcile_authoritative_categories($state, $db);
+            $state['notifications'] = ams_load_notifications($db);
+            $state['audits'] = ams_build_audits($db, ams_reference_map($state['departments']));
             return ams_refresh_document_metadata($state, $db);
         }
     }
 
-    $state = ams_build_state_from_legacy($db);
-    ams_try_store_state_json($db, $state, true);
-    return $state;
+    return ams_build_state_from_legacy($db);
 }
 
 function ams_user_record(array $row): array
@@ -550,19 +550,7 @@ function ams_build_state_from_legacy(PDO $db): array
 
     $audits = ams_build_audits($db, $departmentMap);
     $documents = ams_document_metadata($db);
-    $notifications = ams_table_exists($db, 'ams_notifications')
-        ? array_map(static function (array $row): array {
-            return [
-                'id' => (string) $row['id'],
-                'title' => $row['title'],
-                'message' => $row['message'],
-                'read' => (bool) $row['is_read'],
-                'createdAt' => $row['created_at'],
-                'route' => $row['route_name'],
-                'type' => 'warning',
-            ];
-        }, ams_fetch_all($db, "SELECT * FROM ams_notifications WHERE id LIKE 'pms-%' ORDER BY created_at DESC LIMIT 200"))
-        : [];
+    $notifications = ams_load_notifications($db);
 
     return [
         'version' => 1,
@@ -589,6 +577,24 @@ function ams_build_state_from_legacy(PDO $db): array
         'notifications' => $notifications,
         'audits' => $audits,
     ];
+}
+
+function ams_load_notifications(PDO $db): array
+{
+    return ams_table_exists($db, 'ams_notifications')
+        ? array_map(static function (array $row): array {
+            return [
+                'id' => (string) $row['id'],
+                'title' => $row['title'],
+                'message' => $row['message'],
+                'read' => (bool) $row['is_read'],
+                'createdAt' => $row['created_at'],
+                'route' => $row['route_name'],
+                'type' => 'warning',
+            ];
+        }, ams_fetch_all($db, "SELECT * FROM ams_notifications WHERE id LIKE 'pms-%' ORDER BY created_at DESC LIMIT 200"))
+        : [];
+
 }
 
 function ams_build_audits(PDO $db, array $departmentMap): array
@@ -737,8 +743,9 @@ function ams_validate_state(array $state): void
         $state['users'],
         static fn(mixed $user): bool => is_array($user) && (string) ($user['id'] ?? '') === 'user-admin'
     ));
-    if (count($primaryAdministrator) !== 1 || !ams_bool($primaryAdministrator[0]['active'] ?? false)) {
-        throw new InvalidArgumentException('The primary administrator account must remain active.');
+    if (count($primaryAdministrator) !== 1 || !ams_bool($primaryAdministrator[0]['active'] ?? false)
+        || !ams_is_administrator($primaryAdministrator[0])) {
+        throw new InvalidArgumentException('The primary administrator account must remain active with the System Administrator role.');
     }
 }
 
@@ -838,7 +845,7 @@ function ams_changed_records(string $collection, array $before, array $after): a
     return $changed;
 }
 
-function ams_save_state(array $state, ?array $current = null): array
+function ams_save_state(array $state, ?array $current = null, array $audits = []): array
 {
     ams_validate_state($state);
     $current ??= ams_load_state();
@@ -856,9 +863,6 @@ function ams_save_state(array $state, ?array $current = null): array
     $assetsChanged = ams_collection_changed($current, $state, 'assets');
     $rentalChanged = ams_collection_changed($current, $state, 'rental');
     $tieupsChanged = ams_collection_changed($current, $state, 'tieups');
-    $auditsChanged = ams_collection_changed($current, $state, 'audits');
-    $notificationsChanged = ams_collection_changed($current, $state, 'notifications');
-    $documentsChanged = ams_collection_changed($current, $state, 'documents');
 
     $db = ams_db();
     $db->beginTransaction();
@@ -886,15 +890,9 @@ function ams_save_state(array $state, ?array $current = null): array
                 : ($tieupsChanged ? ams_changed_records('tieups', $current['tieups'] ?? [], $state['tieups']) : []);
             ams_sync_agreements($db, $agreementState);
         }
-        if ($auditsChanged) {
-            ams_sync_audits($db, ams_changed_records('audits', $current['audits'] ?? [], $state['audits']));
-        }
-        if ($notificationsChanged) {
-            ams_sync_notifications($db, ams_changed_records('notifications', $current['notifications'] ?? [], $state['notifications']));
-        }
-        if ($documentsChanged) {
-            ams_sync_document_metadata($db, $state['documents']);
-            $state['documents'] = ams_document_metadata($db);
+        if ($audits) {
+            ams_sync_audits($db, $audits);
+            $state['audits'] = array_slice(array_merge(array_reverse($audits), $current['audits']), 0, 500);
         }
         $db->commit();
     } catch (Throwable $exception) {
@@ -919,8 +917,11 @@ function ams_sync_users(PDO $db, array $users): void
 {
     $incomingIds = [];
     $selectPassword = $db->prepare('SELECT password_hash FROM ams_users WHERE id = ? LIMIT 1');
-    $upsert = $db->prepare(
-        'INSERT INTO ams_users (id, name, username, email, role_name, department_id, active, permissions_json, password_hash, initials, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, NOW()), NOW()) ON DUPLICATE KEY UPDATE name = VALUES(name), username = VALUES(username), email = VALUES(email), role_name = VALUES(role_name), department_id = VALUES(department_id), active = VALUES(active), permissions_json = VALUES(permissions_json), password_hash = VALUES(password_hash), initials = VALUES(initials), updated_at = NOW()'
+    $insert = $db->prepare(
+        'INSERT INTO ams_users (name, username, email, role_name, department_id, active, permissions_json, password_hash, initials, id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, NOW()), NOW())'
+    );
+    $update = $db->prepare(
+        'UPDATE ams_users SET name = ?, username = ?, email = ?, role_name = ?, department_id = ?, active = ?, permissions_json = ?, password_hash = ?, initials = ?, updated_at = NOW() WHERE id = ?'
     );
     foreach ($users as $user) {
         if (!is_array($user)) {
@@ -930,7 +931,7 @@ function ams_sync_users(PDO $db, array $users): void
         $name = ams_clean_string($user['name'] ?? null, 150);
         $username = ams_clean_string($user['username'] ?? null, 100);
         if ($id === null || $name === null || $username === null) {
-            continue;
+            throw new InvalidArgumentException('Every account needs an ID, name, and username.');
         }
         $incomingIds[$id] = true;
         ams_bind($selectPassword, 's', $id);
@@ -946,9 +947,15 @@ function ams_sync_users(PDO $db, array $users): void
         $active = ams_bool($user['active'] ?? true);
         $permissions = json_encode(is_array($user['permissions'] ?? null) ? array_values($user['permissions']) : [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $initials = ams_clean_string($user['initials'] ?? null, 10);
-        $createdAt = ams_sql_datetime($user['createdAt'] ?? null);
-        ams_bind($upsert, 'ssssssissss', $id, $name, $username, $email, $role, $departmentId, $active, $permissions, $passwordHash, $initials, $createdAt);
-        $upsert->execute();
+        $values = [$name, $username, $email, $role, $departmentId, $active, $permissions, $passwordHash, $initials, $id];
+        if ($existing) {
+            ams_bind($update, 'sssssissss', ...$values);
+            $update->execute();
+        } else {
+            $values[] = ams_sql_datetime($user['createdAt'] ?? null);
+            ams_bind($insert, 'sssssisssss', ...$values);
+            $insert->execute();
+        }
     }
 
     $delete = $db->prepare('DELETE FROM ams_users WHERE id = ? AND id <> ?');
@@ -1167,73 +1174,13 @@ function ams_sync_agreements(PDO $db, array $state): void
     }
 }
 
-function ams_sync_document_metadata(PDO $db, array $documents): void
-{
-    if (!ams_table_exists($db, 'ams_file_blobs')) {
-        return;
-    }
-    $stmt = $db->prepare('UPDATE ams_file_blobs SET asset_id = ?, original_name = ?, mime_type = ?, size_bytes = ?, storage_category = ?, storage_record_folder = ?, storage_path = ? WHERE document_id = ?');
-    foreach ($documents as $item) {
-        if (!is_array($item)) {
-            continue;
-        }
-        $id = ams_clean_string($item['id'] ?? null, 64);
-        if ($id === null) {
-            continue;
-        }
-        $assetId = ams_clean_string($item['assetId'] ?? null, 64);
-        $name = ams_clean_string($item['name'] ?? null, 255) ?? 'document';
-        $type = ams_clean_string($item['type'] ?? null, 100) ?? 'application/octet-stream';
-        $size = (int) ($item['size'] ?? 0);
-        $category = ams_clean_string($item['storageCategory'] ?? null, 100);
-        $folder = ams_clean_string($item['storageRecordFolder'] ?? null, 150);
-        $path = ams_clean_string($item['storagePath'] ?? null, 500) ?? 'MySQL document storage';
-        ams_bind($stmt, 'sssissss', $assetId, $name, $type, $size, $category, $folder, $path, $id);
-        $stmt->execute();
-    }
-}
-
-function ams_sync_notifications(PDO $db, array $notifications): void
-{
-    if (!ams_table_exists($db, 'ams_notifications')) {
-        return;
-    }
-
-    $upsert = $db->prepare(
-        'INSERT INTO ams_notifications (id, title, message, is_read, route_name, created_at) VALUES (?, ?, ?, ?, ?, COALESCE(?, NOW())) ON DUPLICATE KEY UPDATE title = VALUES(title), message = VALUES(message), is_read = VALUES(is_read), route_name = VALUES(route_name), created_at = VALUES(created_at)'
-    );
-
-    foreach (array_slice($notifications, 0, 200) as $item) {
-        if (!is_array($item)) {
-            continue;
-        }
-        $id = ams_clean_string($item['id'] ?? null, 64);
-        $title = ams_clean_string($item['title'] ?? null, 255);
-        if ($id === null || $title === null) {
-            continue;
-        }
-        $message = ams_clean_string($item['message'] ?? null, 10000);
-        $isRead = ams_bool($item['read'] ?? false);
-        $route = ams_clean_string($item['route'] ?? null, 100);
-        $createdAt = ams_sql_datetime($item['createdAt'] ?? null);
-        ams_bind($upsert, 'sssiss', $id, $title, $message, $isRead, $route, $createdAt);
-        $upsert->execute();
-    }
-
-    // Keep a practical recent history without deleting a notification merely because
-    // a partial/failed bootstrap omitted it from the current browser state.
-    $db->query(
-        'DELETE FROM ams_notifications WHERE id NOT IN (SELECT id FROM (SELECT id FROM ams_notifications ORDER BY created_at DESC LIMIT 200) AS recent_notifications)'
-    );
-}
-
 function ams_sync_audits(PDO $db, array $audits): void
 {
     if (!ams_table_exists($db, 'audit_logs')) {
         return;
     }
-    $stmt = $db->prepare('INSERT INTO audit_logs (id, log_timestamp, action_name, module_name, description, entity_id, asset_id, note_comment, event_type, audit_source, user_id, user_name, username, department_id, department_name, service_date, service_type, biomed_ref, document_ref, labor_cost, part_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE log_timestamp = VALUES(log_timestamp), action_name = VALUES(action_name), module_name = VALUES(module_name), description = VALUES(description), entity_id = VALUES(entity_id), asset_id = VALUES(asset_id), note_comment = VALUES(note_comment), event_type = VALUES(event_type), audit_source = VALUES(audit_source), user_id = VALUES(user_id), user_name = VALUES(user_name), username = VALUES(username), department_id = VALUES(department_id), department_name = VALUES(department_name), service_date = VALUES(service_date), service_type = VALUES(service_type), biomed_ref = VALUES(biomed_ref), document_ref = VALUES(document_ref), labor_cost = VALUES(labor_cost), part_cost = VALUES(part_cost)');
-    foreach (array_slice($audits, 0, 500) as $item) {
+    $stmt = $db->prepare('INSERT INTO audit_logs (id, log_timestamp, action_name, module_name, description, entity_id, asset_id, note_comment, event_type, audit_source, user_id, user_name, username, department_id, department_name, service_date, service_type, biomed_ref, document_ref, labor_cost, part_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    foreach ($audits as $item) {
         if (!is_array($item)) {
             continue;
         }
@@ -1274,4 +1221,145 @@ function ams_sync_audits(PDO $db, array $audits): void
         ams_bind($stmt, 'sssssssssssssssssssdd', $id, $timestamp, $action, $module, $description, $entity, $asset, $note, $event, $source, $userId, $userName, $username, $departmentId, $department, $serviceDate, $serviceType, $biomed, $document, $labor, $part);
         $stmt->execute();
     }
+}
+
+const AMS_STATE_PERMISSIONS = [
+    'assets' => ['assets.manage', 'pms.manage'],
+    'rental' => ['agreements.manage'],
+    'tieups' => ['agreements.manage'],
+    'users' => ['database.manage'],
+    'statuses' => ['database.manage'],
+    'categories' => ['database.manage'],
+    'providers' => ['database.manage'],
+    'riskCodes' => ['database.manage'],
+    'manufacturers' => ['database.manage'],
+    'suppliers' => ['database.manage'],
+    'departments' => ['database.manage'],
+    'ecri' => ['database.manage'],
+];
+
+function ams_document_departments(array $state): array
+{
+    $departments = [];
+    foreach (['assets', 'rental', 'tieups'] as $collection) {
+        foreach ($state[$collection] as $record) {
+            $id = $record['id'];
+            $departments[$id] = array_key_exists($id, $departments) ? null : ($record['departmentId'] ?? null);
+        }
+    }
+
+    return $departments;
+}
+
+function ams_visible_state(array $state, array $user): array
+{
+    if (ams_is_administrator($user)) {
+        return $state;
+    }
+
+    $documentDepartments = ams_has_permission('documents.manage') ? ams_document_departments($state) : [];
+    $departmentRecords = static fn(array $records): array => array_values(array_filter(
+        $records,
+        static fn(array $record): bool => ams_in_department($user, $record['departmentId'] ?? null),
+    ));
+    $canViewAssets = ams_has_permission('assets.view') || ams_has_permission('assets.manage')
+        || ams_has_permission('pms.manage') || ams_has_permission('reports.view') || ams_has_permission('dashboard');
+    $state['assets'] = $canViewAssets ? $departmentRecords($state['assets']) : [];
+    foreach (['rental', 'tieups'] as $collection) {
+        $state[$collection] = ams_has_permission('agreements.manage') || ams_has_permission('reports.view') || ams_has_permission('dashboard')
+            ? $departmentRecords($state[$collection]) : [];
+    }
+    $visibleIds = [];
+    if (ams_has_permission('documents.manage')) {
+        foreach (['assets', 'rental', 'tieups'] as $collection) {
+            foreach ($state[$collection] as $record) {
+                $visibleIds[$record['id']] = true;
+            }
+        }
+    }
+    $state['documents'] = array_values(array_filter(
+        $state['documents'],
+        static fn(array $record): bool => isset($visibleIds[$record['assetId'] ?? ''])
+            && ams_in_department($user, $documentDepartments[$record['assetId']] ?? null),
+    ));
+    $state['users'] = array_values(array_filter(
+        $state['users'],
+        static fn(array $record): bool => $record['id'] === $user['id'],
+    ));
+    $state['departments'] = array_values(array_filter(
+        $state['departments'],
+        static fn(array $record): bool => ams_in_department($user, $record['id']),
+    ));
+    $assetRoutes = array_fill_keys(array_map(
+        static fn(array $asset): string => 'asset-details?id=' . rawurlencode($asset['id']),
+        $state['assets'],
+    ), true);
+    $state['notifications'] = array_values(array_filter(
+        $state['notifications'],
+        static fn(array $record): bool => isset($assetRoutes[$record['route'] ?? '']),
+    ));
+    $state['audits'] = $departmentRecords($state['audits']);
+    if (!ams_has_permission('audit.view')) {
+        $state['audits'] = array_values(array_map(
+            static fn(array $record): array => array_intersect_key($record, array_flip([
+                'id', 'assetId', 'action', 'auditSource', 'serviceType', 'serviceDate', 'timestamp',
+            ])),
+            array_filter($state['audits'], static fn(array $record): bool =>
+                $canViewAssets && ($record['auditSource'] ?? null) === 'asset-history'),
+        ));
+    }
+
+    return $state;
+}
+
+function ams_state_revisions(array $state): array
+{
+    return array_map('ams_collection_hash', array_intersect_key($state, AMS_STATE_PERMISSIONS));
+}
+
+function ams_record_audit(array $user, string $action, string $module, string $description, ?string $id, ?string $departmentId): array
+{
+    return [
+        'id' => 'audit-' . bin2hex(random_bytes(10)),
+        'timestamp' => now()->toIso8601String(),
+        'action' => $action,
+        'module' => $module,
+        'description' => $description,
+        'entityId' => $id,
+        'departmentId' => $departmentId,
+        'userId' => $user['id'],
+        'user' => $user['name'],
+        'username' => $user['username'],
+    ];
+}
+
+function ams_state_change_audits(array $current, array $updated, array $collections, array $user): array
+{
+    $audits = [];
+    foreach ($collections as $collection) {
+        $before = array_column($current[$collection], null, 'id');
+        $after = array_column($updated[$collection], null, 'id');
+        foreach ($after + $before as $id => $record) {
+            if (($before[$id] ?? null) === ($after[$id] ?? null)) {
+                continue;
+            }
+
+            $action = !isset($after[$id]) || (ams_bool($record['isDeleted'] ?? false) && !ams_bool($before[$id]['isDeleted'] ?? false))
+                ? 'DELETED' : (isset($before[$id]) ? 'UPDATED' : 'CREATED');
+            $module = match ($collection) {
+                'assets' => 'Asset Registry',
+                'rental' => 'Rental',
+                'tieups' => 'Tie-up',
+                'users' => 'User and Rights',
+                default => 'Database Setup',
+            };
+            $label = ams_clean_string($record['equipment'] ?? $record['name'] ?? $id, 255);
+            $audit = ams_record_audit($user, $action, $module, ucfirst(strtolower($action)) . ' ' . $label . '.', (string) $id, $record['departmentId'] ?? $user['departmentId'] ?? null);
+            if ($collection === 'assets') {
+                $audit['assetId'] = (string) $id;
+            }
+            $audits[] = $audit;
+        }
+    }
+    return $audits;
 }

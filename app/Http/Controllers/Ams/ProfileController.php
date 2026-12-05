@@ -62,7 +62,7 @@ final class ProfileController
         }
 
         if ($before['name'] === $input['name'] && $before['email'] === $input['email']) {
-            return ['profile' => ams_user_record($before), 'audit' => null];
+            return $this->result(ams_user_record($before), null, ams_load_state());
         }
 
         DB::table('ams_app_state')->where('id', 1)->lockForUpdate()->first(['id']);
@@ -111,6 +111,17 @@ final class ProfileController
         $state['audits'] = array_slice([$audit, ...$state['audits']], 0, 500);
         ams_store_state_json($db, $state);
 
-        return ['profile' => $profile, 'audit' => $audit];
+        return $this->result($profile, $audit, $state);
+    }
+
+    private function result(array $profile, ?array $audit, array $state): array
+    {
+        $users = ams_visible_state($state, ams_require_login())['users'];
+        return [
+            'profile' => $profile,
+            'audit' => $audit,
+            'users' => $users,
+            'revisions' => ['users' => ams_collection_hash($users)],
+        ];
     }
 }

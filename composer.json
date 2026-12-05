@@ -33,6 +33,7 @@
     },
     "scripts": {
         "test": "@php vendor/bin/phpunit",
+        "serve": "cd public && php -d file_uploads=1 -d upload_max_filesize=5M -d post_max_size=52M -S 127.0.0.1:${AMS_SERVE_PORT:-8000} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

@@ -39,7 +39,7 @@ final class PagesController
         $initialRoute = in_array($requested, config('ams-pages'), true) ? $requested : '';
         $stateError = null;
         try {
-            $initialState = ams_load_state();
+            $initialState = ams_visible_state(ams_load_state(), $user);
         } catch (Throwable $exception) {
             $errorCode = strtoupper(bin2hex(random_bytes(5)));
             logger()->error('AMS-' . $errorCode . ' workspace bootstrap failed', ['exception' => $exception]);
@@ -52,6 +52,7 @@ final class PagesController
         return response()->view('workspace', [
             'initialRoute' => $initialRoute,
             'bootstrapJson' => json_encode($initialState, $flags) ?: '{}',
+            'revisionsJson' => json_encode(ams_state_revisions($initialState), $flags) ?: '{}',
             'userJson' => json_encode($user, $flags) ?: '{}',
             'errorJson' => json_encode($stateError, $flags) ?: 'null',
         ]);

@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 
 const AMS_MAX_JSON_BYTES = 50 * 1024 * 1024;
 const AMS_MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const AMS_MIN_POST_BYTES = 52 * 1024 * 1024;
 
 function ams_db(): PDO
 {
@@ -71,7 +72,29 @@ function ams_require_csrf(): void
 
 function ams_current_user(): ?array
 {
-    return request()->session()->get('ams_user');
+    $request = request();
+    if ($request->attributes->has('ams_current_user')) {
+        return $request->attributes->get('ams_current_user');
+    }
+
+    $session = $request->session()->get('ams_user');
+    if (!is_array($session) || empty($session['id'])) {
+        return null;
+    }
+
+    $row = DB::table('ams_users')->where('id', $session['id'])->first();
+    if (!$row || !(bool) $row->active) {
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        $request->attributes->set('ams_current_user', null);
+        return null;
+    }
+
+    $user = ams_user_record((array) $row);
+    unset($user['password'], $user['createdAt'], $user['updatedAt']);
+    $user['signedInAt'] = $session['signedInAt'] ?? null;
+    $request->attributes->set('ams_current_user', $user);
+    return $user;
 }
 
 function ams_require_login(bool $json = true): array
@@ -115,6 +138,42 @@ function ams_has_permission(string $permission): bool
 function ams_normalize_role(string $role): string
 {
     return ams_lower(trim($role));
+}
+
+function ams_is_administrator(array $user): bool
+{
+    return ams_normalize_role((string) ($user['role'] ?? '')) === 'system administrator';
+}
+
+function ams_in_department(array $user, mixed $departmentId): bool
+{
+    return ams_is_administrator($user)
+        || (is_string($departmentId) && $departmentId !== '' && $departmentId === ($user['departmentId'] ?? null));
+}
+
+function ams_require_department(array $user, mixed $departmentId): void
+{
+    if (!ams_in_department($user, $departmentId)) {
+        throw new HttpResponseException(ams_json_response(['ok' => false, 'error' => 'This record is outside your assigned department.'], 403));
+    }
+}
+
+function ams_require_administrator(array $user): void
+{
+    if (!ams_is_administrator($user)) {
+        throw new HttpResponseException(ams_json_response(['ok' => false, 'error' => 'Only system administrators can perform this action.'], 403));
+    }
+}
+
+function ams_find_record(array $records, string $id): ?array
+{
+    foreach ($records as $record) {
+        if (is_array($record) && strcasecmp((string) ($record['assetId'] ?? $record['id'] ?? ''), $id) === 0) {
+            return $record;
+        }
+    }
+
+    return null;
 }
 
 function ams_require_permission(string $permission): void

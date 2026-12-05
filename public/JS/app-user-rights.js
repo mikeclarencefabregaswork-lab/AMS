@@ -30,7 +30,7 @@ function editUserRights(e = null) {
           required: !0,
         },
       )}<fieldset class="rights-fieldset"><legend>Department permissions</legend><div class="rights-tools"><p>Select what this user can do inside the assigned department.</p><div><button class="text-button" type="button" data-rights-all>Select all</button><button class="text-button" type="button" data-rights-clear>Clear</button></div></div><div class="rights-grid">${userRightsPermissions.map(([e, t, r]) => `<label class="right-option"><input type="checkbox" name="permissions" value="${e}" ${n.includes(e) ? `checked` : ``}><span><strong>${$(t)}</strong><small>${$(r)}</small></span></label>`).join(``)}</div></fieldset></form>`,
-      onConfirm: (t) => {
+      onConfirm: async (t) => {
         let n = t.querySelector(`#user-rights-form`);
         if (!n.reportValidity()) return !1;
         let r = new FormData(n),
@@ -67,11 +67,11 @@ function editUserRights(e = null) {
           .slice(0, 2)
           .toUpperCase();
         let o = e
-          ? S.update(`users`, e.id, i, {
+          ? await S.update(`users`, e.id, i, {
               module: `User and Rights`,
               label: `User rights`,
             })
-          : S.create(`users`, i, {
+          : await S.create(`users`, i, {
               module: `User and Rights`,
               label: `User rights`,
             });
@@ -174,8 +174,8 @@ function renderUserRights() {
             Nb({
               title: `Delete user?`,
               message: `${t.name} will lose the saved department permission profile.`,
-              onConfirm: () => {
-                (S.remove(`users`, t.id, {
+              onConfirm: async () => {
+                (await S.remove(`users`, t.id, {
                   module: `User and Rights`,
                   label: `User rights`,
                 }),
@@ -221,13 +221,11 @@ async function saveProfile(form, setSaving) {
       throw Error(result.error || `The profile could not be saved. Please try again.`);
     }
 
-    const database = S.snapshot();
-    const index = database.users.findIndex((user) => user.id === result.profile.id);
-    if (index === -1) database.users.push(result.profile);
-    else database.users[index] = result.profile;
-    if (result.audit) database.audits = [result.audit, ...database.audits].slice(0, 500);
     window.__AMS_SESSION__ = result.user;
-    S.replaceState(database);
+    S.applyServerCollections({
+      users: result.users,
+      ...(result.audit ? { audits: [result.audit, ...S.list(`audits`)].slice(0, 500) } : {}),
+    }, result.revisions);
 
     const trigger = document.querySelector(`.profile-trigger`);
     trigger.querySelector(`.avatar`).textContent = result.profile.initials;
@@ -253,7 +251,7 @@ async function saveProfile(form, setSaving) {
 
 function renderProfile() {
   let e = currentSignedInUser(),
-    t = hasPermission(`database.manage`);
+    t = isWorkspaceAdministrator();
   const sqlBackupUrl = `${window.__AMS_API_BASE__ || `api`}/sql-backup.php`;
   const sqlBackupCard = e.active !== false && String(e.role || ``).trim().toLowerCase() === `system administrator` ? `
     <article class="panel data-transfer-zone specialized-workflow-card">
@@ -343,10 +341,10 @@ function renderProfile() {
           throw Error(`This is not a supported AMS database backup.`);
         Nb({
           title: `Restore database backup?`,
-          message: `This will replace the current workspace records with ${n.assets.length} assets from ${t.name}.`,
+          message: `This will apply the backup records, including ${n.assets.length} assets from ${t.name}.`,
           confirmText: `Restore backup`,
-          onConfirm: () => {
-            (S.restoreBackup(n),
+          onConfirm: async () => {
+            (await S.restoreBackup(n),
               kb(`Database backup restored successfully.`).then(() =>
                 location.reload(),
               ));

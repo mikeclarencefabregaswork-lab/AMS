@@ -24,12 +24,12 @@ Set `DB_HOST`, `DB_PORT`, `DB_USERNAME`, and `DB_PASSWORD` in `.env` for your My
 php artisan migrate
 php artisan ams:admin
 php artisan ams:load-inventory
-php artisan serve
+composer serve
 ```
 
 Open [localhost:8000](http://localhost:8000) and sign in as `admin` with the password you entered when creating the account.
 
-The browser assets are bundled in `public/` and require no npm build. For other web servers, set the document root to `public/` and route application requests to its `index.php`. To support the original upload and state limits, set PHP's `upload_max_filesize` to at least `5M` and `post_max_size` to at least `52M`. Open `/diagnostics.php` after signing in to check installation and database settings.
+The browser assets are bundled in `public/` and require no npm build. For other web servers, set the document root to `public/` and route application requests to its `index.php`. To support the original upload and state limits, set PHP's `upload_max_filesize` to at least `5M` and `post_max_size` to at least `52M`. The local `composer serve` command sets those limits for its own PHP process. Open `/diagnostics.php` as a system administrator to check the web process and database settings.
 
 ## Database contents
 

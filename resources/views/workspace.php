@@ -61,10 +61,11 @@
   <noscript>This application requires JavaScript for its interface. Persistent data is stored in MySQL.</noscript>
   <script>
     window.__AMS_API_BASE__ = "api";
-    window.__AMS_ASSET_VERSION__ = "20261130-sql-backup";
+    window.__AMS_ASSET_VERSION__ = "20261205-workspace-authorization";
     window.__AMS_COMPANY__ = <?= json_encode(config('ams.company', 'Demo Company'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.__AMS_CSRF_TOKEN__ = <?= json_encode(ams_csrf_token(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.__AMS_SESSION__ = <?= $userJson ?>;
+    window.__AMS_REVISIONS__ = <?= $revisionsJson ?>;
     window.__AMS_BOOTSTRAP__ = <?= $bootstrapJson ?: 'null' ?>;
     window.__AMS_BOOTSTRAP_ERROR__ = <?= $errorJson ?>;
     window.__AMS_INITIAL_ROUTE__ = <?= json_encode($initialRoute) ?>;
@@ -74,10 +75,10 @@
   <script defer src="JS/audit-policy.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/icon-runtime.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/theme-icon.js?v=20260807-department-warecode-1"></script>
-  <script defer src="JS/app-core.js?v=20261130-sql-backup"></script>
+  <script defer src="JS/app-core.js?v=20261205-workspace-authorization"></script>
   <script defer src="JS/app-icons.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/app-pagination.js?v=20260807-department-warecode-1"></script>
-  <script defer src="JS/app-ui.js?v=20261130-ams-label"></script>
+  <script defer src="JS/app-ui.js?v=20261205-workspace-authorization"></script>
   <script defer src="JS/app-dashboard.js?v=20261130-dashboard-columns"></script>
   <script defer src="JS/app-bootstrap.js?v=20260807-department-warecode-1"></script>
   <script defer src="JS/header-clock.js?v=20260807-department-warecode-1"></script>

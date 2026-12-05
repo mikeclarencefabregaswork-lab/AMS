@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Ams;
 
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -33,9 +35,22 @@ final class AssetsController
 
         try {
             $state = ams_load_state();
+            if ($action === 'update') {
+                $revision = $data['revision'] ?? null;
+                $visible = ams_visible_state($state, $user);
+                if (!is_string($revision) || !hash_equals(ams_collection_hash($visible['assets']), $revision)) {
+                    return ams_json_response(['ok' => false, 'error' => 'The asset list changed. Reload before saving.'], 409);
+                }
+            }
+
+            $storedId = DB::table('asset_info')->where('asset_id', $assetId)->value('asset_id');
+            if ($storedId !== null && $storedId !== $assetId) {
+                return ams_json_response(['ok' => false, 'error' => 'This Asset ID conflicts with an existing record.'], 409);
+            }
             $existingIndex = -1;
             foreach ($state['assets'] as $index => $asset) {
                 if (is_array($asset) && (string) ($asset['assetId'] ?? $asset['id'] ?? '') === $assetId) {
+                    ams_require_department($user, $asset['departmentId'] ?? null);
                     $existingIndex = $index;
                     break;
                 }
@@ -47,8 +62,8 @@ final class AssetsController
                 return ams_json_response(['ok' => false, 'error' => 'The asset could not be found. Refresh and try again.'], 404);
             }
 
-            $bizbox = ams_normalize_name($input['bizboxCode'] ?? null);
-            $serial = ams_normalize_name($input['serial'] ?? null);
+            $bizbox = ams_normalize_name(ams_clean_string($input['bizboxCode'] ?? null, 255));
+            $serial = ams_normalize_name(ams_clean_string($input['serial'] ?? null, 255));
             foreach ($state['assets'] as $asset) {
                 if (!is_array($asset) || (string) ($asset['assetId'] ?? $asset['id'] ?? '') === $assetId || (int) ($asset['isDeleted'] ?? 0) === 1) {
                     continue;
@@ -74,6 +89,7 @@ final class AssetsController
             }
 
             $departmentId = ams_clean_string($record['departmentId'] ?? null, 64);
+            ams_require_department($user, $departmentId);
             $departmentName = ams_name_by_id($state['departments'], $departmentId);
             $auditDescription = $this->assetAuditDescription($action, $state, $existing, $record, $assetId);
             $audit = [
@@ -120,12 +136,17 @@ final class AssetsController
             }
             ams_try_store_state_json($db, $state);
 
+            $visible = ams_visible_state($state, $user);
             return ams_json_response([
                 'ok' => true,
+                'assets' => $visible['assets'],
+                'revisions' => ['assets' => ams_collection_hash($visible['assets'])],
                 'asset' => $record,
                 'audit' => $audit,
                 'savedAt' => $now,
             ]);
+        } catch (HttpResponseException $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             $errorId = strtoupper(substr(bin2hex(random_bytes(6)), 0, 12));
             error_log('AMS asset save failed [' . $errorId . ']: ' . $exception->getMessage() . "\n" . $exception->getTraceAsString());

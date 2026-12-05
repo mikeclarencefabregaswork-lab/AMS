@@ -12,13 +12,14 @@ final class NotificationsController
 {
     public function __invoke(Request $request): Response
     {
-        ams_require_login();
+        $user = ams_require_login();
         $method = $request->getMethod();
         if ($method !== 'POST') {
             return ams_json_response(['ok' => false, 'error' => 'Method not allowed.'], 405, ['Allow' => 'POST']);
         }
 
         ams_require_csrf();
+        ams_require_administrator($user);
         $data = ams_read_json();
         $action = (string) ($data['action'] ?? 'create');
         $db = ams_db();
@@ -51,9 +52,6 @@ final class NotificationsController
                         $stmt->execute();
                         $saved++;
                     }
-                    if (ams_table_exists($db, 'ams_app_state')) {
-                        $db->query("UPDATE ams_app_state SET state_json = '' WHERE id = 1");
-                    }
                     $db->commit();
                     return ams_json_response(['ok' => true, 'saved' => $saved]);
                 } catch (Throwable $exception) {
@@ -78,9 +76,6 @@ final class NotificationsController
                 );
                 ams_bind($stmt, 'sssiss', $id, $title, $message, $isRead, $route, $createdAt);
                 $stmt->execute();
-                if (ams_table_exists($db, 'ams_app_state')) {
-                    $db->query("UPDATE ams_app_state SET state_json = '' WHERE id = 1");
-                }
                 return ams_json_response(['ok' => true, 'id' => $id]);
             }
 
@@ -99,9 +94,6 @@ final class NotificationsController
                         $stmt->execute();
                         $updated += $stmt->rowCount();
                     }
-                }
-                if (ams_table_exists($db, 'ams_app_state')) {
-                    $db->query("UPDATE ams_app_state SET state_json = '' WHERE id = 1");
                 }
                 return ams_json_response(['ok' => true, 'updated' => $updated]);
             }

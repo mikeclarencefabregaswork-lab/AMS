@@ -1051,10 +1051,15 @@ function hasPermission(e) {
       (Array.isArray(t?.permissions) && t.permissions.includes(e)))
   );
 }
+const administratorRoutes = new Set([
+  `asset-status`, `category`, `pms-provider`, `risk-code`, `manufacturer`,
+  `supplier`, `department`, `user-rights`, `ecri`,
+]);
 function canAccessRoute(e) {
   if (e === `database-setup`) e = `asset-status`;
   if (e === `master-file`) e = `asset-list`;
   if (e === `asset-reports`) e = `information`;
+  if (administratorRoutes.has(e)) return isWorkspaceAdministrator();
   let t = routePermissions[e];
   return Array.isArray(t) && (!t.length || t.some(hasPermission));
 }

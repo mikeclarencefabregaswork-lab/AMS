@@ -37,7 +37,7 @@ class MysqlWorkflowsTest extends TestCase
 
         $this->get('/dashboard.php?view=compact')->assertRedirect('app.php?page=dashboard&view=compact');
         $this->get('/app.php?page=asset-list')->assertOk()->assertSee('app-bootstrap.js');
-        $this->get('/diagnostics.php')->assertOk()->assertSee('All checks passed');
+        $this->get('/diagnostics.php')->assertOk()->assertSee('upload_max_filesize')->assertSee('post_max_size');
 
         $asset = ['assetId' => 'AMS-B-100', 'equipment' => 'Test Monitor', 'serial' => 'MON-100', 'value' => 99.50];
         $this->postJson('/api/assets.php', ['asset' => $asset], $headers)
@@ -45,16 +45,19 @@ class MysqlWorkflowsTest extends TestCase
         $this->assertDatabaseHas('asset_info', ['asset_id' => 'AMS-B-100', 'purchase_price' => '99.50']);
         $this->postJson('/api/assets.php', ['asset' => $asset], $headers)->assertConflict();
         $asset['equipment'] = 'Test Monitor Revised';
-        $this->postJson('/api/assets.php', ['action' => 'update', 'asset' => $asset], $headers)
+        $assetRevision = $this->getJson('/api/state.php')->json('revisions.assets');
+        $this->postJson('/api/assets.php', ['action' => 'update', 'asset' => $asset, 'revision' => $assetRevision], $headers)
             ->assertOk()->assertJsonPath('asset.equipment', 'Test Monitor Revised');
         $this->getJson('/api/audit-log.php?search=monitor&pageSize=25')
             ->assertOk()->assertJsonPath('totalRows', 2)->assertJsonPath('pageSize', 25);
 
-        $state = $this->getJson('/api/state.php')->assertOk()->json('state');
+        $snapshot = $this->getJson('/api/state.php')->assertOk()->json();
+        $state = $snapshot['state'];
         $state['categories'][] = ['id' => 'category-monitors', 'name' => 'Monitors', 'active' => true];
         $state['rental'][] = ['id' => 'rental-test', 'equipment' => 'Loan Monitor', 'serial' => 'LOAN-100'];
         $state['tieups'][] = ['id' => 'tieup-test', 'equipment' => 'Partner Monitor', 'serial' => 'PARTNER-100'];
-        $this->putJson('/api/state.php', ['state' => $state], $headers)->assertOk();
+        $changes = array_intersect_key($state, array_flip(['categories', 'rental', 'tieups']));
+        $this->putJson('/api/state.php', ['changes' => $changes, 'revisions' => $snapshot['revisions']], $headers)->assertOk();
         $this->assertDatabaseHas('category_list', ['category_name' => 'Monitors']);
         $this->assertDatabaseHas('rental_info', ['record_id' => 'rental-test']);
         $this->assertDatabaseHas('tieup_info', ['record_id' => 'tieup-test']);
@@ -120,10 +123,13 @@ class MysqlWorkflowsTest extends TestCase
             'X-CSRF-Token' => $token,
         ])->assertOk()->json('csrfToken');
         $headers = ['X-CSRF-Token' => $token];
-        $before = $this->getJson('/api/state.php')->assertOk()->json('state');
-        $attempt = $before;
-        $attempt['users'][0]['name'] = 'Nina Reyes';
-        $this->putJson('/api/state.php', ['state' => $attempt], $headers)->assertForbidden();
+        $before = $this->getJson('/api/state.php')->assertOk()->json();
+        $this->assertSame(['user-viewer'], array_column($before['state']['users'], 'id'));
+        $users = $before['state']['users'];
+        $users[0]['name'] = 'Nina Reyes';
+        $this->putJson('/api/state.php', [
+            'changes' => ['users' => $users], 'revisions' => $before['revisions'],
+        ], $headers)->assertForbidden();
         $this->putJson('/api/profile.php', ['name' => 'Nina Reyes'])->assertStatus(419);
         $this->putJson('/api/profile.php', ['name' => 'Nina Reyes', 'email' => 'admin@demo-company.example'], $headers)
             ->assertUnprocessable();
@@ -147,5 +153,89 @@ class MysqlWorkflowsTest extends TestCase
         $users = array_column($state['users'], null, 'id');
         $this->assertSame($profile['email'], $users['user-viewer']['email']);
         $this->assertSame(['dashboard', 'assets.view'], $users['user-viewer']['permissions']);
+    }
+
+    public function test_stale_collection_save_preserves_the_first_saved_edit(): void
+    {
+        if (getenv('AMS_TEST_MYSQL') !== '1') {
+            $this->markTestSkipped('Configure the disposable ams_test database.');
+        }
+        $this->assertSame('ams_test', DB::connection()->getDatabaseName());
+        $this->assertSame(0, Artisan::call('migrate:fresh', ['--force' => true]), Artisan::output());
+        DB::table('ams_users')->insert([
+            'id' => 'user-admin', 'name' => 'Administrator', 'username' => 'admin',
+            'role_name' => 'System Administrator', 'password_hash' => Hash::make('test-password'), 'permissions_json' => '[]',
+        ]);
+        DB::table('asset_info')->insert([
+            ['asset_id' => 'AMS-B-101', 'equipment_name' => 'Test Monitor', 'a_location' => 'Room A'],
+            ['asset_id' => 'AMS-B-102', 'equipment_name' => 'Test Pump', 'a_location' => 'Room B'],
+        ]);
+
+        $this->withSession(['ams_user' => ['id' => 'user-admin'], '_token' => 'test-token']);
+        $headers = ['X-CSRF-Token' => 'test-token'];
+        $snapshot = $this->getJson('/api/state.php')->assertOk()->json();
+        $first = $second = $snapshot['state']['assets'];
+        $first[0]['location'] = 'Room C';
+        $second[1]['location'] = 'Room D';
+        $this->putJson('/api/state.php', ['changes' => ['assets' => $first], 'revisions' => $snapshot['revisions']], $headers)->assertOk();
+        $this->putJson('/api/state.php', ['changes' => ['assets' => $second], 'revisions' => $snapshot['revisions']], $headers)->assertConflict();
+        $this->assertDatabaseHas('asset_info', ['asset_id' => $first[0]['id'], 'a_location' => 'Room C']);
+        $this->assertDatabaseHas('audit_logs', ['module_name' => 'Asset Registry', 'user_id' => 'user-admin', 'action_name' => 'UPDATED']);
+        $this->putJson('/api/state.php', ['changes' => ['audits' => []], 'revisions' => []], $headers)->assertUnprocessable();
+    }
+
+    public function test_workspace_limits_department_data_and_rechecks_session_access(): void
+    {
+        if (getenv('AMS_TEST_MYSQL') !== '1') {
+            $this->markTestSkipped('Configure the disposable ams_test database.');
+        }
+        $this->assertSame('ams_test', DB::connection()->getDatabaseName());
+        $this->assertSame(0, Artisan::call('migrate:fresh', ['--force' => true]), Artisan::output());
+        $hash = Hash::make('test-password');
+        DB::table('ams_users')->insert([
+            ['id' => 'user-admin', 'name' => 'Administrator', 'username' => 'admin',
+                'role_name' => 'System Administrator', 'department_id' => null, 'password_hash' => $hash, 'permissions_json' => '[]'],
+            ['id' => 'user-tech', 'name' => 'Technician', 'username' => 'tech', 'role_name' => 'Department Manager',
+                'department_id' => 'department-1', 'password_hash' => $hash,
+                'permissions_json' => '["assets.view","assets.manage","documents.manage","audit.view"]'],
+        ]);
+        DB::table('dept_list')->insert([
+            ['key_id' => 1, 'department' => 'Clinical Engineering'],
+            ['key_id' => 2, 'department' => 'Private Department'],
+        ]);
+        DB::table('asset_info')->insert([
+            ['asset_id' => 'AMS-B-101', 'equipment_name' => 'Test Monitor', 'department' => 'Clinical Engineering'],
+            ['asset_id' => 'AMS-B-102', 'equipment_name' => 'Other Department Asset', 'department' => 'Private Department'],
+        ]);
+        $this->withSession(['ams_user' => ['id' => 'user-admin'], '_token' => 'test-token']);
+        foreach (['AMS-B-101' => 'own-document', 'AMS-B-102' => 'other-document'] as $assetId => $documentId) {
+            $this->post('/api/files.php', [
+                'id' => $documentId, 'asset_id' => $assetId,
+                'file' => UploadedFile::fake()->createWithContent('test.txt', "Test data\n"),
+            ], ['X-CSRF-Token' => 'test-token'])->assertOk();
+        }
+
+        $this->withSession(['ams_user' => ['id' => 'user-tech'], '_token' => 'test-token']);
+        $snapshot = $this->getJson('/api/state.php')->assertOk()->json();
+        $this->assertSame(['AMS-B-101'], array_column($snapshot['state']['assets'], 'id'));
+        $this->assertSame(['own-document'], array_column($snapshot['state']['documents'], 'id'));
+        $this->get('/api/files.php?id=own-document')->assertOk();
+        $this->get('/api/files.php?id=other-document')->assertForbidden();
+        $this->getJson('/api/audit-log.php')->assertOk()->assertJsonPath('totalRows', 1);
+        $this->assertSame(['user-tech'], array_column($snapshot['state']['users'], 'id'));
+        $this->get('/app.php?page=asset-list')->assertOk()->assertSee('Test Monitor')->assertDontSee('Other Department Asset');
+        $assets = $snapshot['state']['assets'];
+        $assets[0]['location'] = 'Engineering Shop';
+        $this->putJson('/api/state.php', [
+            'changes' => ['assets' => $assets], 'revisions' => $snapshot['revisions'],
+        ], ['X-CSRF-Token' => 'test-token'])->assertOk();
+        $this->assertDatabaseHas('asset_info', ['asset_id' => 'AMS-B-101', 'a_location' => 'Engineering Shop']);
+        $this->assertDatabaseHas('asset_info', ['asset_id' => 'AMS-B-102', 'department' => 'Private Department']);
+
+        $this->withSession(['ams_user' => ['id' => 'user-admin']])->getJson('/api/sql-backup.php')->assertOk();
+        DB::table('ams_users')->where('id', 'user-admin')->update(['role_name' => 'Viewer']);
+        $this->getJson('/api/sql-backup.php')->assertForbidden();
+        DB::table('ams_users')->where('id', 'user-admin')->update(['active' => 0]);
+        $this->getJson('/api/state.php')->assertUnauthorized();
     }
 }

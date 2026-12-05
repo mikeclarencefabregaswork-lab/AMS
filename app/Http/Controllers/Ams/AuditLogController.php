@@ -12,11 +12,14 @@ final class AuditLogController
 {
     public function __invoke(Request $request): Response
     {
-        ams_require_login();
-        ams_require_permission('audit.view');
+        $user = ams_require_login();
+        if ($request->isMethod('POST')) {
+            return $this->recordActivity($user);
+        }
 
+        ams_require_permission('audit.view');
         if ($request->getMethod() !== 'GET') {
-            return ams_json_response(['ok' => false, 'error' => 'Method not allowed.'], 405, ['Allow' => 'GET']);
+            return ams_json_response(['ok' => false, 'error' => 'Method not allowed.'], 405, ['Allow' => 'GET, POST']);
         }
 
         try {
@@ -46,19 +49,28 @@ final class AuditLogController
             $exportAll = filter_var($request->query('all', false), FILTER_VALIDATE_BOOLEAN);
 
             $conditions = [];
+            $parameters = [];
+            if (!ams_is_administrator($user)) {
+                $departmentId = $user['departmentId'];
+                $departmentName = ams_name_by_id(ams_load_state()['departments'], $departmentId);
+                if (!is_string($departmentId) || $departmentId === '' || !$departmentName) {
+                    $conditions[] = '1 = 0';
+                } else {
+                    $conditions[] = $source === 'general' ? 'BINARY department_id = BINARY ?' : 'BINARY department = BINARY ?';
+                    $parameters[] = $source === 'general' ? $departmentId : $departmentName;
+                }
+            }
             if ($config['baseWhere'] !== '') {
                 $conditions[] = '(' . $config['baseWhere'] . ')';
             }
             if ($search !== '') {
                 $conditions[] = '(' . $config['search'] . ')';
+                $parameters[] = '%' . ams_lower($search) . '%';
             }
             $whereSql = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
-            $searchPattern = '%' . ams_lower($search) . '%';
 
             $countStmt = $db->prepare('SELECT COUNT(*) AS total_rows FROM `' . $config['table'] . '`' . $whereSql);
-            if ($search !== '') {
-                ams_bind($countStmt, 's', $searchPattern);
-            }
+            ams_bind($countStmt, str_repeat('s', count($parameters)), ...$parameters);
             $countStmt->execute();
             $countRow = $countStmt->fetch();
             $totalRows = max(0, (int) ($countRow['total_rows'] ?? 0));
@@ -82,11 +94,7 @@ final class AuditLogController
                 . ' ORDER BY ' . $config['order']
                 . ' LIMIT ? OFFSET ?';
             $stmt = $db->prepare($sql);
-            if ($search !== '') {
-                ams_bind($stmt, 'sii', $searchPattern, $queryLimit, $queryOffset);
-            } else {
-                ams_bind($stmt, 'ii', $queryLimit, $queryOffset);
-            }
+            ams_bind($stmt, str_repeat('s', count($parameters)) . 'ii', ...[...$parameters, $queryLimit, $queryOffset]);
             $stmt->execute();
 
             $rows = [];
@@ -134,6 +142,43 @@ final class AuditLogController
     {
         $page = filter_var($value, FILTER_VALIDATE_INT);
         return is_int($page) && $page > 0 ? $page : 1;
+    }
+
+    private function recordActivity(array $user): Response
+    {
+        ams_require_csrf();
+        $input = ams_read_json();
+        $action = ams_clean_string($input['action'] ?? null, 30);
+        $module = ams_clean_string($input['module'] ?? null, 30);
+        $recordId = null;
+        $department = $user['departmentId'] ?? null;
+
+        if ($module === 'Barcode' && in_array($action, ['PRINTED', 'EXPORTED'], true)) {
+            ams_require_permission('assets.view');
+            $recordId = ams_clean_string($input['recordId'] ?? null, 64);
+            $asset = $recordId !== null ? ams_find_record(ams_load_state()['assets'], $recordId) : null;
+            if ($asset === null || ams_bool($asset['isDeleted'] ?? false)) {
+                return ams_json_response(['ok' => false, 'error' => 'Asset not found.'], 404);
+            }
+            $recordId = $asset['id'];
+            $department = $asset['departmentId'] ?? null;
+            ams_require_department($user, $department);
+            $description = 'Reported ' . strtolower($action) . ' barcode for ' . $recordId . '.';
+        } elseif ($module === 'Reports' && $action === 'GENERATED') {
+            ams_require_permission('reports.view');
+            $description = 'Reported generating a workspace report.';
+        } elseif ($module === 'Export' && $action === 'EXPORTED') {
+            ams_require_any_permission(['assets.view', 'audit.view', 'reports.view', 'agreements.manage', 'database.manage']);
+            $description = 'Reported exporting workspace records.';
+        } else {
+            return ams_json_response(['ok' => false, 'error' => 'Unsupported activity.'], 422);
+        }
+
+        $audit = ams_record_audit($user, $action, $module, $description, $recordId, $department);
+        $audit['auditSource'] = 'client-activity';
+        ams_sync_audits(ams_db(), [$audit]);
+
+        return ams_json_response(['ok' => true], 201);
     }
 
     private function historySource(mixed $value): string

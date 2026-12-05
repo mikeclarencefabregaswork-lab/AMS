@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
@@ -27,13 +30,13 @@ class SqlBackupTest extends TestCase
     {
         $this->getJson('/api/sql-backup.php')->assertUnauthorized();
         $this->withSession(['ams_user' => [
-            'active' => true, 'role' => 'Staff', 'permissions' => ['database.manage'],
+            'id' => $this->createAccount('Staff'),
         ]])->getJson('/api/sql-backup.php?download=1')->assertForbidden();
     }
 
     public function test_administrator_can_download_only_the_latest_finished_backup(): void
     {
-        $this->withSession(['ams_user' => ['active' => true, 'role' => 'System Administrator']]);
+        $this->withSession(['ams_user' => ['id' => $this->createAccount('System Administrator')]]);
         $this->getJson('/api/sql-backup.php')->assertOk()->assertJsonPath('backup', null);
         $this->getJson('/api/sql-backup.php?download=1')->assertNotFound();
 
@@ -55,9 +58,23 @@ class SqlBackupTest extends TestCase
     public function test_old_baseline_reset_request_is_retired(): void
     {
         $this->withSession([
-            'ams_user' => ['active' => true, 'role' => 'System Administrator'],
+            'ams_user' => ['id' => $this->createAccount('System Administrator')],
             '_token' => 'known-token',
         ])->postJson('/api/state.php', ['action' => 'reset'], ['X-CSRF-Token' => 'known-token'])
             ->assertGone();
+    }
+
+    private function createAccount(string $role): string
+    {
+        if (getenv('AMS_TEST_MYSQL') !== '1') {
+            $this->markTestSkipped('Configure the disposable ams_test database.');
+        }
+        $this->assertSame('ams_test', DB::connection()->getDatabaseName());
+        $this->assertSame(0, Artisan::call('migrate:fresh', ['--force' => true]), Artisan::output());
+        DB::table('ams_users')->insert([
+            'id' => 'user-backup-test', 'name' => 'Backup Test User', 'username' => 'backup-test',
+            'role_name' => $role, 'permissions_json' => '[]', 'password_hash' => Hash::make('test-password'),
+        ]);
+        return 'user-backup-test';
     }
 }

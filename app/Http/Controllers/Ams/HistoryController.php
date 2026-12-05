@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Ams;
 
 use DateTimeImmutable;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use PDO;
 use RuntimeException;
@@ -47,6 +48,8 @@ final class HistoryController
             if ($record === null) {
                 return ams_json_response(['ok' => false, 'error' => 'The related record could not be found. Refresh and try again.'], 404);
             }
+
+            ams_require_department($user, $record['departmentId'] ?? null);
 
             $serviceDate = ams_legacy_date($entry['serviceDate'] ?? null);
             if ($serviceDate === null || $serviceDate > date('Y-m-d')) {
@@ -214,6 +217,7 @@ final class HistoryController
 
             // Keep the optional browser bootstrap cache coherent for the individual
             // record-history pages. The authoritative row remains in its history table.
+            $history['departmentId'] = $record['departmentId'] ?? null;
             $state['audits'] = [
                 $history,
                 ...array_values(array_filter(
@@ -230,6 +234,8 @@ final class HistoryController
                 'history' => $history,
                 'savedAt' => $postDate,
             ]);
+        } catch (HttpResponseException $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             $errorId = strtoupper(substr(bin2hex(random_bytes(6)), 0, 12));
             error_log('AMS history entry save failed [' . $errorId . ']: ' . $exception->getMessage() . "\n" . $exception->getTraceAsString());

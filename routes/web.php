@@ -13,11 +13,12 @@ use App\Http\Controllers\Ams\PagesController;
 use App\Http\Controllers\Ams\ProfileController;
 use App\Http\Controllers\Ams\SqlBackupController;
 use App\Http\Controllers\Ams\StateController;
+use App\Http\Middleware\AmsStateLock;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PagesController::class, 'login']);
 Route::get('/index.php', [PagesController::class, 'login'])->name('login');
-Route::get('/app.php', [PagesController::class, 'workspace'])->name('workspace');
+Route::get('/app.php', [PagesController::class, 'workspace'])->middleware(AmsStateLock::class)->name('workspace');
 Route::get('/diagnostics.php', DiagnosticsController::class);
 
 foreach (config('ams-pages') as $page) {
@@ -26,12 +27,12 @@ foreach (config('ams-pages') as $page) {
 
 Route::prefix('api')->group(function (): void {
     Route::any('/auth.php', AuthController::class);
-    Route::put('/profile.php', ProfileController::class);
-    Route::any('/state.php', StateController::class);
+    Route::put('/profile.php', ProfileController::class)->middleware(AmsStateLock::class);
+    Route::any('/state.php', StateController::class)->middleware(AmsStateLock::class);
     Route::get('/sql-backup.php', SqlBackupController::class);
-    Route::any('/assets.php', AssetsController::class);
-    Route::any('/history.php', HistoryController::class);
-    Route::any('/files.php', FilesController::class);
+    Route::any('/assets.php', AssetsController::class)->middleware(AmsStateLock::class);
+    Route::any('/history.php', HistoryController::class)->middleware(AmsStateLock::class);
+    Route::any('/files.php', FilesController::class)->middleware(AmsStateLock::class);
     Route::any('/notifications.php', NotificationsController::class);
     Route::any('/audit-log.php', AuditLogController::class);
 });

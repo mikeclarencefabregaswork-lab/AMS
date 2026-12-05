@@ -14,7 +14,7 @@ final class FilesController
 {
     public function __invoke(Request $request): Response
     {
-        ams_require_login();
+        $user = ams_require_login();
         ams_require_permission('documents.manage');
         try {
             $db = ams_db();
@@ -24,6 +24,23 @@ final class FilesController
         }
         $method = $request->getMethod();
         $documentId = ams_clean_string($request->query('id', $request->request->get('id')), 64);
+
+        if (in_array($method, ['POST', 'DELETE'], true)) {
+            ams_require_csrf();
+        }
+
+        $existing = null;
+        if ($documentId !== null) {
+            $lookup = $db->prepare('SELECT document_id, asset_id, original_name FROM ams_file_blobs WHERE document_id = ?');
+            $lookup->execute([$documentId]);
+            $existing = $lookup->fetch() ?: null;
+        }
+
+        $departments = ams_document_departments(ams_load_state());
+        $department = $departments[$existing['asset_id'] ?? ''] ?? null;
+        if ($existing !== null) {
+            ams_require_department($user, $department);
+        }
 
         if ($method === 'GET') {
             if ($documentId === null) {
@@ -37,6 +54,7 @@ final class FilesController
                 return ams_json_response(['ok' => false, 'error' => 'Document not found.'], 404);
             }
             $download = (string) ($request->query('download', '')) === '1';
+            $this->audit($db, $user, $download ? 'DOWNLOADED' : 'VIEWED', $existing, $department);
             $safeName = preg_replace('/[^A-Za-z0-9._ -]+/', '_', (string) $row['original_name']);
             return response($row['file_data'], 200, [
                 'Content-Type' => $row['mime_type'],
@@ -46,7 +64,6 @@ final class FilesController
         }
 
         if ($method === 'POST') {
-            ams_require_csrf();
             $file = $request->file('file');
             if ($documentId === null || !$file instanceof UploadedFile) {
                 return ams_json_response(['ok' => false, 'error' => 'Document ID and file are required.'], 422);
@@ -71,31 +88,58 @@ final class FilesController
             }
             $name = ams_clean_string($file->getClientOriginalName(), 255) ?? 'document';
             $assetId = ams_clean_string($request->request->get('asset_id', null), 64);
+            $department = $departments[$assetId ?? ''] ?? null;
+            ams_require_department($user, $department);
+            if ($existing !== null) {
+                return ams_json_response(['ok' => false, 'error' => 'This document ID already exists.'], 409);
+            }
             $category = ams_clean_string($request->request->get('storage_category', null), 100);
             $folder = ams_clean_string($request->request->get('storage_record_folder', null), 150);
             $path = ams_clean_string($request->request->get('storage_path', null), 500) ?? 'MySQL document storage';
-            $stmt = $db->prepare('INSERT INTO ams_file_blobs (document_id, asset_id, original_name, mime_type, size_bytes, file_data, storage_category, storage_record_folder, storage_path, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE asset_id = VALUES(asset_id), original_name = VALUES(original_name), mime_type = VALUES(mime_type), size_bytes = VALUES(size_bytes), file_data = VALUES(file_data), storage_category = VALUES(storage_category), storage_record_folder = VALUES(storage_record_folder), storage_path = VALUES(storage_path), uploaded_by = VALUES(uploaded_by), uploaded_at = NOW()');
+            $stmt = $db->prepare('INSERT INTO ams_file_blobs (document_id, asset_id, original_name, mime_type, size_bytes, file_data, storage_category, storage_record_folder, storage_path, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
             $userId = (string) (ams_current_user()['id'] ?? '');
             ams_bind($stmt, 'ssssibssss', $documentId, $assetId, $name, $mime, $size, $data, $category, $folder, $path, $userId);
-            $stmt->execute();
+            $db->beginTransaction();
+            try {
+                $stmt->execute();
+                $this->audit($db, $user, 'CREATED', ['document_id' => $documentId, 'asset_id' => $assetId, 'original_name' => $name], $department);
+                $db->commit();
+            } catch (Throwable $exception) {
+                $db->rollBack();
+                throw $exception;
+            }
             return ams_json_response(['ok' => true, 'id' => $documentId, 'name' => $name, 'type' => $mime, 'size' => $size]);
         }
 
         if ($method === 'DELETE') {
-            ams_require_csrf();
             if ($documentId === null && (string) ($request->query('all', '')) !== '1') {
                 return ams_json_response(['ok' => false, 'error' => 'Document ID is required.'], 422);
             }
             if ((string) ($request->query('all', '')) === '1') {
-                $db->query('DELETE FROM ams_file_blobs');
-            } else {
-                $stmt = $db->prepare('DELETE FROM ams_file_blobs WHERE document_id = ?');
-                ams_bind($stmt, 's', $documentId);
-                $stmt->execute();
+                return ams_json_response(['ok' => false, 'error' => 'Select a document to delete.'], 422);
+            }
+            if ($existing !== null) {
+                $db->beginTransaction();
+                try {
+                    $stmt = $db->prepare('DELETE FROM ams_file_blobs WHERE document_id = ?');
+                    $stmt->execute([$documentId]);
+                    $this->audit($db, $user, 'DELETED', $existing, $department);
+                    $db->commit();
+                } catch (Throwable $exception) {
+                    $db->rollBack();
+                    throw $exception;
+                }
             }
             return ams_json_response(['ok' => true]);
         }
 
         return ams_json_response(['ok' => false, 'error' => 'Method not allowed.'], 405, ['Allow' => 'GET, POST, DELETE']);
+    }
+
+    private function audit(\PDO $db, array $user, string $action, array $document, ?string $department): void
+    {
+        $name = $document['original_name'];
+        $audit = ams_record_audit($user, $action, 'Documents', ucfirst(strtolower($action)) . ' document ' . $name . '.', $document['document_id'], $department);
+        ams_sync_audits($db, [$audit]);
     }
 }
