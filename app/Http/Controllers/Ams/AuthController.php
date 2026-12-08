@@ -73,26 +73,7 @@ final class AuthController
             return ams_json_response(['ok' => false, 'error' => 'Incorrect username or password.'], 401);
         }
 
-        $request->session()->regenerate(true);
-        $request->session()->forget(['login_attempts', 'remember_until']);
-        $permissions = json_decode((string) ($row['permissions_json'] ?? '[]'), true);
-        $user = [
-            'id' => (string) $row['id'],
-            'name' => (string) $row['name'],
-            'username' => (string) $row['username'],
-            'email' => $row['email'],
-            'role' => $row['role_name'],
-            'departmentId' => $row['department_id'],
-            'active' => true,
-            'permissions' => is_array($permissions) ? $permissions : [],
-            'initials' => $row['initials'],
-            'signedInAt' => date(DATE_ATOM),
-        ];
-        $request->session()->put('ams_user', $user);
-        if ($remember) {
-            $request->session()->put('remember_until', time() + 30 * 24 * 60 * 60);
-        }
-        ams_log_security_event('LOGIN', $user['name'] . ' signed in', $user['id']);
+        $user = ams_start_user_session($request, $row, $remember);
 
         return ams_json_response([
             'ok' => true,

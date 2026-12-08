@@ -15,6 +15,31 @@ class WorkspaceTest extends TestCase
         $this->getJson('/api/state.php')->assertUnauthorized()->assertJsonPath('loginUrl', '../index.php');
     }
 
+    public function test_aws_sign_in_requires_one_browser_session_and_a_verified_handoff(): void
+    {
+        config(['ams.aws_sso.key' => str_repeat('a', 64)]);
+        $this->get('/auth/aws/callback')->assertBadRequest();
+
+        $start = $this->get('/auth/aws/start')->assertStatus(303);
+        $url = $start->headers->get('Location');
+        $this->assertStringStartsWith('http://localhost:8000/sso/ams/authorize?', $url);
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+        $handoff = session('ams_aws_sign_in');
+        $this->assertSame($handoff['state'], $query['state']);
+        $this->assertSame(hash('sha256', $handoff['verifier']), $query['challenge']);
+
+        $code = str_repeat('c', 64);
+        $url = '/auth/aws/callback?code=' . $code . '&state=' . $query['state'];
+        \Illuminate\Support\Facades\Http::fake([
+            'http://localhost:8000/sso/ams/exchange' => \Illuminate\Support\Facades\Http::response([
+                'subject' => '1',
+                'signature' => str_repeat('d', 64),
+            ]),
+        ]);
+        $this->get($url)->assertForbidden();
+        $this->get($url)->assertBadRequest();
+    }
+
     public function test_sign_in_prefills_credentials_only_on_the_configured_local_connection(): void
     {
         config(['ams.login_username' => 'admin', 'ams.login_password' => 'local-fixture']);
