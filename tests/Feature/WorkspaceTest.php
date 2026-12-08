@@ -28,7 +28,7 @@ class WorkspaceTest extends TestCase
         $this->assertSame($handoff['state'], $query['state']);
         $this->assertSame(hash('sha256', $handoff['verifier']), $query['challenge']);
 
-        $code = str_repeat('c', 64);
+        $code = rtrim(strtr(base64_encode(str_repeat('c', 32)), '+/', '-_'), '=');
         $url = '/auth/aws/callback?code=' . $code . '&state=' . $query['state'];
         \Illuminate\Support\Facades\Http::fake([
             'http://localhost:8000/sso/ams/exchange' => \Illuminate\Support\Facades\Http::response([

@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Requestphp;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 const AMS_MAX_JSON_BYTES = 50 * 1024 * 1024;
@@ -71,10 +73,13 @@ function ams_require_csrf(): void
     }
 }
 
-function ams_start_user_session(Request $request, array $row, bool $remember = false): array
+function ams_start_user_session(Request $request, array $row, bool $remember = false, ?string $awsSession = null): array
 {
     $request->session()->regenerate(true);
-    $request->session()->forget(['login_attempts', 'remember_until']);
+    $request->session()->forget(['login_attempts', 'remember_until', 'aws_sso_session']);
+    if ($awsSession !== null) {
+        $request->session()->put('aws_sso_session', $awsSession);
+    }
     $permissions = json_decode((string) ($row['permissions_json'] ?? '[]'), true);
     $user = [
         'id' => (string) $row['id'],
@@ -97,6 +102,25 @@ function ams_start_user_session(Request $request, array $row, bool $remember = f
     return $user;
 }
 
+function ams_aws_session_active(string $session): bool
+{
+    $key = config('ams.aws_sso.key');
+    $url = config('ams.aws_sso.url');
+    abort_unless(is_string($key) && $key !== '' && is_string($url) && $url !== '', 503, 'AWS sign-in is temporarily unavailable.');
+
+    try {
+        $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(2)->timeout(5)
+            ->withHeaders(['X-AWS-Signature' => hash_hmac('sha256', "session:$session", $key)])
+            ->post(rtrim($url, '/') . '/sso/ams/session', ['session' => $session]);
+    } catch (ConnectionException) {
+        abort(503, 'AWS sign-in is temporarily unavailable.');
+    }
+
+    abort_unless(in_array($response->status(), [204, 401], true), 503, 'AWS sign-in is temporarily unavailable.');
+
+    return $response->status() === 204;
+}
+
 function ams_current_user(): ?array
 {
     $request = request();
@@ -110,7 +134,8 @@ function ams_current_user(): ?array
     }
 
     $row = DB::table('ams_users')->where('id', $session['id'])->first();
-    if (!$row || !(bool) $row->active) {
+    $awsSession = $request->session()->get('aws_sso_session');
+    if (!$row || !(bool) $row->active || (is_string($awsSession) && !ams_aws_session_active($awsSession))) {
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         $request->attributes->set('ams_current_user', null);

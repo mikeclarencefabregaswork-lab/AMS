@@ -39,7 +39,8 @@ final class AwsSsoController
             is_array($handoff)
                 && $handoff['expires_at'] > time()
                 && $this->isHexToken($state)
-                && $this->isHexToken($code)
+                && is_string($code)
+                && preg_match('/\A[A-Za-z0-9_-]{43}\z/', $code) === 1
                 && hash_equals($handoff['state'], $state),
             400,
             'This AWS sign-in request expired. Open AMS again from AWS.',
@@ -60,12 +61,14 @@ final class AwsSsoController
 
         $subject = $response->json('subject');
         $signature = $response->json('signature');
+        $awsSession = $response->json('session');
         abort_unless(
             $response->successful()
                 && is_string($subject)
                 && preg_match('/\A[1-9][0-9]*\z/', $subject) === 1
+                && $this->isHexToken($awsSession)
                 && $this->isHexToken($signature)
-                && hash_equals(hash_hmac('sha256', "subject:$code:$subject", $key), $signature),
+                && hash_equals(hash_hmac('sha256', "subject:$code:$subject:$awsSession", $key), $signature),
             403,
             'AWS could not verify this sign-in. Open AMS again from AWS.',
         );
@@ -76,7 +79,7 @@ final class AwsSsoController
 
         $user = DB::table('ams_users')->where('id', $accountId)->where('active', true)->first();
         abort_unless($user !== null, 403, 'The linked AMS account is unavailable.');
-        ams_start_user_session($request, (array) $user);
+        ams_start_user_session($request, (array) $user, awsSession: $awsSession);
 
         return to_route('workspace', ['page' => 'dashboard'])->header('Referrer-Policy', 'no-referrer');
     }
